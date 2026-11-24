@@ -139,7 +139,7 @@ h2{ font-size:1.45em; } h3{ font-size:1.1em; }
   #town,.panelscr,#battle{ max-width:none; }
   #battle{ display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); grid-template-rows:auto auto auto minmax(0,1fr); }
   #bcv{ grid-column:1; grid-row:1/5; width:100%; height:auto; max-height:calc(100vh - var(--sat) - var(--sab)); align-self:center; }
-  #b-order,#b-log,#b-party,#b-cmd{ grid-column:2; } #b-log{ min-height:2.8em; font-size:0.8em; }
+  #b-top,#b-log,#b-party,#b-cmd{ grid-column:2; } #b-log{ min-height:2.8em; font-size:0.8em; }
   #b-party .bcard .port{ width:32px; height:32px; }
   .titlebox{ width:min(760px,100%); display:grid; grid-template-columns:1fr 1fr; gap:14px; align-items:center; } #title{ align-items:flex-start; padding-top:calc(var(--sat) + 10px); }
   #title.painted .titleart,.titleart{ max-height:calc(100vh - 40px); grid-row:1/6; grid-column:1; } .titlebox>*:not(.titleart){ grid-column:2; } #title h1{ margin-top:0; font-size:2em; }
@@ -162,6 +162,23 @@ h2{ font-size:1.45em; } h3{ font-size:1.1em; }
 #saved-ind{ position:fixed; top:calc(var(--sat) + 52px); right:calc(var(--sar) + 10px); z-index:95; background:rgba(8,12,48,0.88); color:#cfe8ff; border:1px solid rgba(248,224,112,0.7); border-radius:999px; padding:3px 10px; font-size:0.78rem; opacity:0; transform:translateY(-6px); transition:opacity .3s, transform .3s; pointer-events:none; }
 #saved-ind.show{ opacity:1; transform:translateY(0); }
 #title .ti-cont small{ white-space:normal; line-height:1.3; }
+
+/* v0.3.0 */
+#b-top{ display:flex; align-items:center; gap:4px; background:#060a2a; padding-right:4px; } #b-top #b-order{ flex:1; min-width:0; background:none; }
+#b-top .btn.small{ padding:4px 8px; font-size:0.78em; min-height:32px; flex:none; }
+#b-order .now{ color:#fff; background:#5a4a10; border:1px solid var(--gold); border-radius:4px; padding:0 3px; font-weight:bold; } #b-order .past{ opacity:0.45; }
+.bcard.acting{ border-color:#9ff0a0; box-shadow:0 0 0 3px rgba(150,240,160,0.6); }
+#b-pfx{ position:absolute; inset:0; pointer-events:none; z-index:6; overflow:hidden; }
+#b-pfx .pnum{ position:absolute; transform:translateX(-50%); white-space:nowrap; text-align:center; line-height:1.05; }
+.pnum .pby{ display:block; font-size:0.55em; color:#ffe9a0; font-weight:bold; }
+.blogfull{ font-size:0.92em; } .blogfull .logl{ padding:3px 0; border-bottom:1px solid #223; } .blogfull h3.logr{ margin:10px 0 2px; color:var(--gold); font-size:0.95em; }
+.combo{ color:#ffd040; }
+.tnode.own{ border-color:#5d5; } .tnode.own[disabled]{ opacity:1; background:linear-gradient(180deg,#1f4a2a,#12301b); } .card.tree.locked .tnode[data-n$=":cap"]{ opacity:0.6; }
+.portbtn{ display:flex; flex-direction:column; align-items:center; padding:2px; background:none; border:none; } .portbtn small{ font-size:0.7em; color:var(--dim); }
+.pgrid{ display:grid; grid-template-columns:repeat(4,1fr); gap:6px; } .pchoice{ display:flex; flex-direction:column; align-items:center; padding:4px; } .pchoice.on{ border-color:var(--gold); }
+.pchoice .port.lg{ width:64px; height:64px; }
+ul.news{ text-align:left; padding-left:1.1em; } ul.news li{ margin:4px 0; }
+.sbk .btn.small{ flex:none; }
 </style>
 </head>
 <body data-mode="title">
@@ -190,7 +207,7 @@ h2{ font-size:1.45em; } h3{ font-size:1.1em; }
 <div id="town" class="hidden"></div>
 <div id="battle" class="hidden">
  <canvas id="bcv" width="512" height="300"></canvas>
- <div id="b-order"></div>
+ <div id="b-top"><div id="b-order"></div><button class="btn small" id="b-logbtn">📜 Log</button><button class="btn small" id="b-spdbtn">⏩ Readable</button></div>
  <div id="b-log"></div>
  <div id="b-party"></div>
  <div id="b-cmd"></div>
@@ -204,7 +221,7 @@ h2{ font-size:1.45em; } h3{ font-size:1.1em; }
 // ---- 00_core.js ----
 // Shards of Solmara — core helpers
 const GAME_TITLE='Shards of Solmara';
-const GAME_VERSION='0.2.5';
+const GAME_VERSION='0.3.0';
 const PREFIX='sos_';
 let G=null;      // the game state (saved)
 let B=null;      // the current battle (not saved)
@@ -220,7 +237,10 @@ function prefGet(k,d){ try{ const v=localStorage.getItem(PREFIX+k); return v==nu
 function prefSet(k,v){ try{ localStorage.setItem(PREFIX+k,String(v)); }catch(e){} }
 function prefDel(k){ try{ localStorage.removeItem(PREFIX+k); }catch(e){} }
 const DIRS=[{x:0,y:-1,n:'N'},{x:1,y:0,n:'E'},{x:0,y:1,n:'S'},{x:-1,y:0,n:'W'}];
-const wait=ms=>new Promise(r=>setTimeout(r,window.__fast?0:ms*(prefGet('speed','normal')==='fast'?0.5:1)));
+// battle speed: Readable (default) gives time to see who hit whom; Fast is the old pace; Instant barely pauses. Opening the battle log pauses the fight.
+const BSPEED={normal:2.3,fast:0.9,instant:0.12};
+function speedMul(){ const v=prefGet('speed','normal'); return B?(BSPEED[v]||BSPEED.normal):(v==='normal'?1:0.5); }
+const wait=ms=>new Promise(r=>{ if(window.__fast){ setTimeout(r,0); return; } const go=()=>{ if(B&&B.paused){ setTimeout(go,150); return; } setTimeout(r,ms*speedMul()); }; go(); });
 
 function toast(msg,ms){ const el=$('toast'); if(!el) return; el.innerHTML=msg; el.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(()=>el.classList.remove('show'),ms||2600); }
 
@@ -1241,7 +1261,7 @@ async function actHere(){ if(!G||B||MODALS.length) return;
   if(t==='S'){ const v=await ask('<p>Stairs lead down into darkness.</p>',[{label:'Go down',value:1,cls:'primary'},{label:'Stay',value:0}]); if(v) enterDungeon(fl.did,fl.fi+1,'U'); return; }
   if(t==='U'){ const v=await ask('<p>Go back up the stairs?</p>',[{label:'Go up',value:1,cls:'primary'},{label:'Stay',value:0}]); if(v) enterDungeon(fl.did,fl.fi-1,'S'); return; }
   if(t==='E'||t==='X'){ const v=await ask(`<p>${t==='X'?'A pillar of light rises where the guardian fell.':'Daylight shows at the end of the tunnel.'} Leave the dungeon?</p>`,[{label:'Leave',value:1,cls:'primary'},{label:'Stay',value:0}]); if(v) leaveDungeon(); return; }
-  if(t==='R'){ sfx('heal'); restParty(); refreshHUD(); log('💧 The spring restores everyone. (Saved.)'); autosave('spring',{force:1}); const v=await ask('<p>💧 The spring restores your party\'s HP and MP. Your game was saved.</p><p class="dim">You can also swap party members here.</p>',[{label:'Swap party',value:1},{label:'Continue',value:0,cls:'primary'}]); if(v) openPartySwap(); return; }
+  if(t==='R'){ sfx('heal'); restParty(); refreshHUD(); markRestSpot(); log('💧 The spring restores everyone. (Saved.)'); autosave('spring',{force:1}); const v=await ask('<p>💧 The spring restores your party\'s HP and MP. Your game was saved.</p><p class="dim">You can also swap party members or rewrite spellbooks here.</p>',[{label:'📖 Spellbooks',value:2},{label:'Swap party',value:1},{label:'Continue',value:0,cls:'primary'}]); if(v===2) openBooksAll(); else if(v) openPartySwap(); return; }
   // facing something?
   const D=DIRS[G.dpos.f]; const ft=dCell(fl,G.dpos.x+D.x,G.dpos.y+D.y); if(ft==='D'||ft==='L'){ dungeonInput(0); return; }
   setMsg('Nothing to use here. ▲ walks forward, ◀ ▶ turn, ▼ turns around. 🗺 shows the automap.'); }
@@ -1271,14 +1291,14 @@ function uSt(u){ if(isFoe(u)) return u.st; u._st=u._st||{}; return u._st; }
 function uMods(u){ if(isFoe(u)) return u.mods; u._mods=u._mods||{}; return u._mods; }
 function modv(u,k){ const m=uMods(u)[k]; return m?m.m:1; }
 function uAlive(u){ return u.hp>0; }
-function uSpd(u){ let s=isFoe(u)?u.spd:cSpd(u); const st=uSt(u); if(st.haste) s*=1.5; if(st.slow) s*=0.5; return s; }
+function uSpd(u){ let s=isFoe(u)?u.spd:cSpd(u); const st=uSt(u); if(st.haste) s*=1.5; if(st.slow) s*=0.5; if(st.chill) s*=0.7; return s; }
 function uAtk(u){ return (isFoe(u)?u.atk:cAtk(u))*modv(u,'atk'); }
 function uDef(u){ return (isFoe(u)?u.def:cDef(u))*modv(u,'def'); }
 function uMag(u){ return (isFoe(u)?u.mag:cMag(u))*modv(u,'mag'); }
 function uRes(u){ return (isFoe(u)?u.res:cRes(u))*modv(u,'res'); }
 function elMult(u,el){ if(!el) return 1; if(isFoe(u)){ if(u.E.shift&&u.shiftEl) return el===u.shiftEl?2:0.6; return u.el[el]!=null?u.el[el]:1; } return cElRes(u,el); }
 function immune(u,s){ if(isFoe(u)) return u.E.imm.includes(s); if(cImm(u,s)) return true; return false; }
-function canAct(u){ const st=uSt(u); return uAlive(u)&&!st.sleep&&!st.stun; }
+function canAct(u){ const st=uSt(u); return uAlive(u)&&!st.sleep&&!st.stun&&!st.freeze; }
 function liveFoes(){ return B.foes.filter(uAlive); }
 function liveParty(){ return partyChars().filter(uAlive); }
 
@@ -1328,7 +1348,7 @@ function nextChooser(step){ const list=choosers(); if(!list.length){ const r=B.c
   B.cmds.length=i; bShowCmd(list[i]); }
 function pushCmd(c){ B.cmds.push(c); sfx('ok'); nextChooser(1); }
 function bShowCmd(c){ B.cur=c; B.targeting=null; bRenderParty(); const el=$('b-cmd'); if(!c){ el.innerHTML='<div class="bwait">…</div>'; return; }
-  const st=uSt(c); const abs=abilities(c).map(id=>[id,AB[id]]); const skills=abs.filter(([,a])=>a.k==='skill'), spells=abs.filter(([,a])=>a.k==='spell');
+  const st=uSt(c); const abs=battleAbilities(c).map(id=>[id,AB[id]]); const skills=abs.filter(([,a])=>a.k==='skill'), spells=abs.filter(([,a])=>a.k==='spell');
   const usable=Object.keys(G.inv).filter(k=>ITEMS[k].s==='use'&&!ITEMS[k].field);
   el.innerHTML=`<div class="bwho">${portraitHtml(c.id,'sm')} <b>${escapeHtml(c.name)}</b> <span class="dim">${cls(c).name} · ${c.row==='back'?'back row':'front row'}</span></div>
    <div class="bgrid">
@@ -1343,7 +1363,7 @@ function bShowCmd(c){ B.cur=c; B.targeting=null; bRenderParty(); const el=$('b-c
    </div>`;
   el.querySelector('[data-c=attack]').onclick=()=>pickTarget(c,{t:'enemy'},t=>pushCmd({actor:c,type:'attack',target:t}));
   el.querySelector('[data-c=skill]').onclick=()=>abilityList(c,skills,'Skills');
-  el.querySelector('[data-c=spell]').onclick=()=>abilityList(c,spells,'Spells');
+  el.querySelector('[data-c=spell]').onclick=()=>abilityList(c,spells,'Spells · 📖 '+syncBook(c,true).length+'/'+bookCap(c));
   el.querySelector('[data-c=item]').onclick=()=>itemList(c);
   el.querySelector('[data-c=defend]').onclick=()=>pushCmd({actor:c,type:'defend'});
   el.querySelector('[data-c=run]').onclick=()=>tryRun();
@@ -1385,12 +1405,13 @@ function tryRun(){ const ps=liveParty().reduce((a,c)=>a+uSpd(c),0)/Math.max(1,li
 async function executeRound(cmds){ for(const c of liveParty()) if(!cmds.some(x=>x.actor===c)) cmds.push({actor:c,type:'skip'});
   const acts=cmds.map(c=>({...c,spd:uSpd(c.actor)*rnd(0.85,1.15)+(c.type==='defend'?1000:0)}));
   for(const f of liveFoes()) acts.push({actor:f,type:'enemy',spd:uSpd(f)*rnd(0.85,1.15)});
-  acts.sort((a,b)=>b.spd-a.spd); bTurnOrder(acts);
-  for(const a of acts){ if(!B||B.over) return; const u=a.actor; if(!uAlive(u)) continue; const st=uSt(u);
+  acts.sort((a,b)=>b.spd-a.spd); B.acts=acts; bTurnOrder(acts);
+  for(const a of acts){ if(!B||B.over) return; const u=a.actor; if(!uAlive(u)) continue; const st=uSt(u); B.acting=u; bTurnOrder(acts); if(!isFoe(u)) bRenderParty();
+    if(st.freeze){ bLog(`❄ ${u.name} is frozen solid!`); st.freeze--; if(st.freeze<=0) delete st.freeze; await wait(380); continue; }
     if(st.sleep){ bLog(`💤 ${u.name} is asleep.`); await wait(380); continue; } if(st.stun){ bLog(`💫 ${u.name} can't move!`); st.stun--; if(st.stun<=0) delete st.stun; await wait(380); continue; }
     if(a.type==='skip') continue; if(a.type==='defend'){ st.defend=1; bLog(`🛡 ${u.name} defends.`); continue; }
     if(a.type==='enemy') await enemyAct(u); else await partyAct(a);
-    bRenderParty(); if(!liveFoes().length||!liveParty().length) return; await wait(260); } }
+    bRenderParty(); if(!liveFoes().length||!liveParty().length){ B.acting=null; return; } await wait(260); } if(B){ B.acting=null; bRenderParty(); } }
 function bTurnOrder(acts){ const el=$('b-order'); if(!el) return; el.innerHTML='Turn order: '+acts.filter(a=>uAlive(a.actor)).map(a=>`<span class="${isFoe(a.actor)?'bad':'good'}">${escapeHtml(a.actor.name.split(' ')[0])}</span>`).join(' › '); }
 function retarget(a,u){ let t=a.target; const ab=a.ab&&AB[a.ab]; const tt=a.type==='attack'?'enemy':ab?ab.t:null;
   if(a.type==='item'){ const it=ITEMS[a.item]; if(it.revive){ if(t&&!uAlive(t)) return t; return null; } if(it.dmg) return null; if(t&&uAlive(t)) return t; return liveParty()[0]; }
@@ -1402,7 +1423,7 @@ async function partyAct(a){ const u=a.actor; const t=retarget(a,u);
     if(ab.hpCost){ const c2=Math.ceil(maxHP(u)*ab.hpCost); if(u.hp<=c2){ bLog(`${u.name} is too hurt for ${ab.name}.`); return; } u.hp-=c2; } else { if(u.mp<ab.mp){ bLog(`${u.name} lacks the MP for ${ab.name}.`); return; } u.mp-=ab.mp; }
     bLog(`${ab.k==='spell'?'✧':'✦'} ${u.name}: <b>${ab.name}</b>`); sfx(ab.k==='spell'?'magic':'skill'); await doAbility(u,ab,t); } }
 function weaponEl(u){ const w=u.eq.weapon&&ITEMS[u.eq.weapon]; return w&&w.el; }
-async function doAbility(u,ab,t){ const targets=ab.t==='enemies'?liveFoes():ab.t==='allies'?liveParty():ab.t==='self'?[u]:ab.t==='rand'?null:[t].filter(Boolean);
+async function doAbility0(u,ab,t){ const targets=ab.t==='enemies'?liveFoes():ab.t==='allies'?liveParty():ab.t==='self'?[u]:ab.t==='rand'?null:[t].filter(Boolean);
   if(ab.t==='rand'){ for(let i=0;i<(ab.hits||1);i++){ const f=pick(liveFoes()); if(!f) break; await physHit(u,f,{p:ab.p,el:ab.el||weaponEl(u),ranged:ab.ranged||cRanged(u)}); await wait(120); } return; }
   if(!targets.length){ bLog('…but there is no target.'); return; }
   for(const tg of targets){
@@ -1429,10 +1450,10 @@ async function useItemOn(it,t){ if(it.dmg){ for(const f of liveFoes()){ const d=
   if(it.revive){ if(t&&!uAlive(t)){ t.hp=Math.max(1,Math.round(maxHP(t)*it.revive)); t._st={}; bLog(`✨ ${t.name} revives!`); sfx('heal'); } return; }
   if(!t||!uAlive(t)) return; if(it.heal) healUnit(t,it.heal); if(it.mpheal){ const m=Math.min(it.mpheal,maxMP(t)-t.mp); t.mp+=m; fxNum(t,'+'+m+' MP','#8cf'); } if(it.cure) for(const s of it.cure) delete uSt(t)[s]; sfx('heal'); }
 function healUnit(t,amt){ const before=t.hp; t.hp=Math.min(uMax(t),t.hp+amt); fxNum(t,'+'+(t.hp-before),'#6f6'); }
-function cureAll(t){ const st=uSt(t); for(const s of ['poison','sleep','stun','silence','blind','slow']) delete st[s]; }
+function cureAll(t){ const st=uSt(t); for(const s of ['poison','sleep','stun','silence','blind','slow','burn','chill','freeze','soak','hex']) delete st[s]; }
 function applyMods(t,buf,dur){ const m=uMods(t); for(const k in buf){ const cur=m[k]; const v=buf[k]; if(!cur||Math.abs(v-1)>=Math.abs(cur.m-1)||(v>1)!==(cur.m>1)) m[k]={m:v,t:dur}; else cur.t=Math.max(cur.t,dur); } }
 function tryStatus(t,st){ const [s,ch,turns]=st; if(!uAlive(t)) return; if(immune(t,s)){ bLog(`${t.name} is immune to ${STATUS_INFO[s][1].toLowerCase()}.`); return; }
-  let p=ch; if(isFoe(t)&&t.boss&&['sleep','stun','silence','blind','slow'].includes(s)) p*=0.4; if(!['haste','regen','counter','evade','taunt'].includes(s)) p*=isFoe(t)?1:clamp(1-stat(t,'spi')*0.008,0.5,1);
+  let p=ch; if(isFoe(t)&&t.boss&&['sleep','stun','silence','blind','slow','freeze'].includes(s)) p*=0.4; if(!isFoe(t)||true) p=Math.min(1,p+statusBonus(t,s)); if(!['haste','regen','counter','evade','taunt'].includes(s)) p*=isFoe(t)?1:clamp(1-stat(t,'spi')*0.008,0.5,1);
   if(chance(p)) applyStatus(t,s,1,turns); else bLog(`${t.name} resists.`); }
 function applyStatus(t,s,_,turns){ uSt(t)[s]=Math.max(uSt(t)[s]||0,turns); fxNum(t,STATUS_INFO[s][0],'#ff8'); const good=['haste','regen','counter','evade','taunt'].includes(s); bLog(`${STATUS_INFO[s][0]} ${t.name}: ${STATUS_INFO[s][1]}${good?'':'!'}`); }
 function doSteal(u,t){ if(!isFoe(t)) return; if(t.stolen){ bLog(`${t.name} has nothing left to steal.`); return; } const p=clamp(0.45+(uSpd(u)-uSpd(t))*0.03,0.2,0.9); if(chance(p)){ t.stolen=true; invAdd(t.E.steal); bLog(`🫳 ${u.name} stole <b>${ITEMS[t.E.steal].n}</b>!`); sfx('chest'); } else bLog(`🫳 ${u.name} couldn't steal anything.`); }
@@ -1441,20 +1462,20 @@ async function physHit(u,t,o){ if(!t||!uAlive(t)) return 0; if(!isFoe(t)) t=cove
   const ust=uSt(u), tst=uSt(t); let hit=o.sure?1:0.95; if(ust.blind) hit*=0.45; if(tst.evade) hit*=0.3; if(!isFoe(t)) hit*=clamp(1-stat(t,'agi')*0.004,0.8,1);
   if(isFoe(u)){ u.lunge=6; sfx('ehit'); } else fxSlash(t);
   if(!chance(hit)){ bLog(`${u.name} misses ${t.name}.`); fxNum(t,'miss','#aaa'); sfx('miss'); await wait(200); return 0; }
-  let atk=uAtk(u)*o.p; if(!isFoe(u)&&u.row==='back'&&!o.ranged) atk*=0.6; if(!isFoe(t)&&t.row==='back'&&isFoe(u)) atk*=0.65;
-  let d=atk-(o.pierce?0:uDef(t)*0.5); d=Math.max(1,d)*rnd(0.9,1.1); d*=elMult(t,o.el); if(tst.defend) d*=0.5;
+  let atk=uAtk(u)*o.p; if(!isFoe(u)&&u.row==='back'&&!o.ranged) atk*=0.6; if(!isFoe(t)&&t.row==='back'&&isFoe(u)) atk*=0.65; if(!isFoe(u)&&u.row==='front'&&!o.ranged) atk*=1.1; if(!isFoe(u)) atk*=treeMod(u,'phys');
+  let d=atk-(o.pierce?0:uDef(t)*0.5); d=Math.max(1,d)*rnd(0.9,1.1); d*=elMult(t,o.el); if(tst.defend) d*=0.5; const cmb=o.isCounter?null:comboCheck(u,t,o.el,'phys'); if(cmb) d*=cmb.m; d*=dmgTakenMod(t);
   let crit=false; if(o.crit||chance((isFoe(u)?0.05:cCrit(u))+(o.critAdd||0))){ d*=1.5; crit=true; }
   d=Math.round(d); if(o.el&&elMult(t,o.el)===0){ bLog(`${t.name} is unharmed by ${ELEMS[o.el]}.`); fxNum(t,'0','#aaa'); return 0; }
-  dmgUnit(t,d,crit?'#ffd040':isFoe(t)?'#fff':'#f66'); if(crit) bLog(`💥 Critical! ${d} to ${t.name}.`); else bLog(`${u.name} hits ${t.name} for ${d}.`); if(o.el&&isFoe(t)&&elMult(t,o.el)>1){ bLog(`It's weak to ${ELEMS[o.el]}!`); G.known[t.id]=G.known[t.id]||0.5; }
+  if(cmb) bLog(`<b class="combo">${cmb.label}</b>`); if(crit) bLog(`💥 Critical! ${u.name} → ${t.name}: <b>${d}</b>`); else bLog(`${u.name} → ${t.name}: <b>${d}</b>`); dmgUnit(t,d,crit?'#ffd040':isFoe(t)?'#fff':'#f66'); if(cmb&&cmb.after) cmb.after(); if(o.el&&isFoe(t)&&elMult(t,o.el)>1){ bLog(`It's weak to ${ELEMS[o.el]}!`); G.known[t.id]=G.known[t.id]||0.5; }
   sfx(crit?'crit':'hit');
   // counters
   if(uAlive(t)&&uAlive(u)&&(tst.counter||(!isFoe(t)&&t.cls==='brawler'&&chance(0.15)))&&!o.isCounter&&isFoe(u)!==isFoe(t)){ await wait(220); bLog(`↩ ${t.name} counters!`); await physHit(t,u,{p:0.9,el:isFoe(t)?null:weaponEl(t),ranged:true,isCounter:true}); }
   return d; }
-async function magHit(u,t,p,el){ if(!t||!uAlive(t)) return 0; let m=uMag(u)*p*1.3; const w=!isFoe(u)&&u.eq.weapon&&ITEMS[u.eq.weapon]; if(w&&w.boost&&w.boost===el) m*=1.25;
-  let d=Math.max(1,m-uRes(t)*0.5)*rnd(0.9,1.1); const em=elMult(t,el); d*=em; if(uSt(t).defend) d*=0.7; d=Math.round(d); fxBurst(t,el);
+async function magHit(u,t,p,el){ if(!t||!uAlive(t)) return 0; let m=uMag(u)*p*1.3; const w=!isFoe(u)&&u.eq.weapon&&ITEMS[u.eq.weapon]; if(w&&w.boost&&w.boost===el) m*=1.25; if(!isFoe(u)) m*=treeMod(u,'spell')*treeMod(u,'el_'+(el||'none')); const pen=(B&&B.curAb&&B.curAb.pen)||0;
+  let d=Math.max(1,m-uRes(t)*0.5*(1-pen))*rnd(0.9,1.1); const em=elMult(t,el); d*=em; if(uSt(t).defend) d*=0.7; const cmb=em===0?null:comboCheck(u,t,el,'mag'); if(cmb) d*=cmb.m; d*=dmgTakenMod(t); d=Math.round(d); fxBurst(t,el);
   if(em===0){ bLog(`${t.name} is immune to ${ELEMS[el]}!`); fxNum(t,'0','#aaa'); if(isFoe(t)) G.known[t.id]=G.known[t.id]||0.5; return 0; }
-  dmgUnit(t,d,isFoe(t)?'#fff':'#f66'); bLog(`${t.name} takes ${d}${el?' '+ELEMS[el].split(' ')[0]:''}${em>1?' — weak spot!':em<1?' (resisted)':''}.`); if(isFoe(t)&&em!==1) G.known[t.id]=G.known[t.id]||0.5; return d; }
-function dmgUnit(t,d,col){ t.hp=Math.max(0,t.hp-d); fxNum(t,d,col); if(isFoe(t)){ t.shake=8; t.flash=2; } const st=uSt(t); if(st.sleep&&d>0){ delete st.sleep; bLog(`${t.name} wakes up!`); } if(t.hp<=0) onKO(t); bRenderParty(); }
+  if(cmb) bLog(`<b class="combo">${cmb.label}</b>`); bLog(`${u.name} → ${t.name}: <b>${d}</b>${el?' '+ELEMS[el].split(' ')[0]:''}${em>1?' — weak spot!':em<1?' (resisted)':''}`); dmgUnit(t,d,isFoe(t)?'#fff':'#f66'); if(cmb&&cmb.after) cmb.after(); if(isFoe(t)&&em!==1) G.known[t.id]=G.known[t.id]||0.5; return d; }
+function dmgUnit(t,d,col){ if(t._bar>0&&d>0){ const a=Math.min(t._bar,d); t._bar-=a; d-=a; if(a) bLog(`💠 A barrier absorbs ${a}.`); if(t._bar<=0){ t._bar=0; delete uSt(t).barrier; } } t.hp=Math.max(0,t.hp-d); fxNum(t,d,col); if(isFoe(t)){ t.shake=8; t.flash=2; } const st=uSt(t); if(st.sleep&&d>0){ delete st.sleep; bLog(`${t.name} wakes up!`); } if(t.hp<=0) onKO(t); bRenderParty(); }
 function onKO(t){ if(isFoe(t)){ t.dying=14; sfx('ko'); bLog(`✖ ${t.name} is defeated.`); } else { t._st={}; t._mods={}; bLog(`✖ <span class="bad">${t.name} falls!</span>`); sfx('ko'); } }
 function pickPartyTarget(){ const alive=liveParty(); const taunt=alive.filter(c=>uSt(c).taunt); if(taunt.length&&chance(0.85)) return pick(taunt);
   const w=alive.map(c=>c.row==='back'?1:3); let r=Math.random()*w.reduce((a,b)=>a+b,0); for(let i=0;i<alive.length;i++){ r-=w[i]; if(r<=0) return alive[i]; } return alive[0]; }
@@ -1475,8 +1496,9 @@ async function enemyAct(f){ if(f.E.shift&&B.round%3===0&&!f._shifted){ f._shifte
   if(f.E.shift&&B.round%3===0&&chance(0.5)){ f.shiftEl=pick(['fire','ice','volt','holy','dark'].filter(e=>e!==f.shiftEl)); bLog(`🔷 ${f.name} shimmers — now ${ELEMS[f.shiftEl]}.`); } }
 function endOfRound(){ const all=[...liveParty(),...liveFoes()]; for(const u of all){ const st=uSt(u); delete st.defend;
     if(st.poison){ const d=Math.max(1,Math.round(uMax(u)*(isFoe(u)?(u.boss?0.03:0.07):0.07))); u.hp=Math.max(isFoe(u)?0:1,u.hp-d); fxNum(u,d,'#a6f'); if(u.hp<=0) onKO(u); }
+    if(st.burn&&u.hp>0){ const d=Math.max(1,Math.round(uMax(u)*(isFoe(u)?(u.boss?0.025:0.06):0.05))); u.hp=Math.max(isFoe(u)?0:1,u.hp-d); fxNum(u,d,'#f84'); bLog(`🔥 ${u.name} burns for ${d}.`); if(u.hp<=0) onKO(u); }
     if(st.regen){ const h=Math.round(uMax(u)*0.08); u.hp=Math.min(uMax(u),u.hp+h); fxNum(u,'+'+h,'#6f6'); }
-    for(const k of Object.keys(st)){ if(k==='coveredBy'||k==='stun') continue; if(typeof st[k]==='number'){ st[k]--; if(st[k]<=0) delete st[k]; } } if(!st.cover) delete st.coveredBy;
+    for(const k of Object.keys(st)){ if(k==='coveredBy'||k==='stun'||k==='freeze') continue; if(typeof st[k]==='number'){ st[k]--; if(st[k]<=0) delete st[k]; } } if(!st.cover) delete st.coveredBy;
     const m=uMods(u); for(const k of Object.keys(m)){ m[k].t--; if(m[k].t<=0) delete m[k]; } }
   bRenderParty(); }
 async function checkEnd(){ if(!B) return true; if(!liveFoes().length){ // phase 2?
@@ -1485,11 +1507,11 @@ async function checkEnd(){ if(!B) return true; if(!liveFoes().length){ // phase 
   if(!liveParty().length){ await wait(600); await defeat(); return true; } return false; }
 async function bossPhase2(f){ bLog('The light gathers…'); sfx('boss'); await talk(null,['<b>Archon Veyl</b>: "You think you have won? I AM the sun now!"','Veyl tears the shards from his chest. The false sun ignites!']); const nf=mkFoe(f.E.phase2); B.foes=[nf]; bLayout(); playMusic('boss'); bLog(`☀ <b>${nf.name}</b> appears!`); }
 async function victory(){ const foes=B.foes; let xp=0,gold=0; const drops=[]; for(const f of foes){ xp+=f.E.xp; gold+=f.E.gold; if(f.E.drop&&chance(f.E.drop[1])) drops.push(f.E.drop[0]); }
-  if(hasScout()) gold=Math.round(gold*1.15); gold=Math.round(gold*rnd(0.9,1.1)); G.gold+=gold; for(const d of drops) invAdd(d); for(const f of foes) G.seenFoes[f.id]=1;
+  if(hasScout()) gold=Math.round(gold*1.15); if(B.opts.arena) gold=0; v3OnVictory(foes); gold=Math.round(gold*rnd(0.9,1.1)); G.gold+=gold; for(const d of drops) invAdd(d); for(const f of foes) G.seenFoes[f.id]=1;
   const lines=[]; const ups=[]; for(const id of G.roster){ const c=G.chars[id]; const active=G.party.includes(id); const share=active&&c.hp>0?1:BENCH_XP; const u=gainXP(c,xp*share); if(u.length) ups.push([c,u]); }
   sfx('win'); playMusic('victory');
-  for(const [c,u] of ups){ const last=u[u.length-1]; const learned=u.flatMap(x=>x.learned).map(a=>AB[a].name); lines.push(`⭐ <b>${escapeHtml(c.name)}</b> reached <b>Lv ${last.lv}</b> (+${PTS_PER_LV*u.length} stat points)${learned.length?` · learned <b>${learned.join(', ')}</b>`:''}${G.party.includes(c.id)?'':' <span class="dim">(bench)</span>'}`); }
-  const html=`<h2>Victory!</h2><p>+<b>${fmt(xp)}</b> XP each · +<b>${fmt(gold)}</b> gold${drops.length?` · found ${drops.map(d=>'<b>'+ITEMS[d].n+'</b>').join(', ')}`:''}</p>${lines.length?'<div class="ups">'+lines.join('<br>')+'</div>':''}<p class="dim">Benched and fallen members get ${Math.round(BENCH_XP*100)}% XP.</p>`;
+  for(const [c,u] of ups){ const last=u[u.length-1]; const learned=u.flatMap(x=>x.learned).map(a=>AB[a].name); lines.push(`⭐ <b>${escapeHtml(c.name)}</b> reached <b>Lv ${last.lv}</b> (+${PTS_PER_LV*u.length} stat, +${u.length} skill point${u.length>1?'s':''})${learned.length?` · learned <b>${learned.join(', ')}</b>`:''}${G.party.includes(c.id)?'':' <span class="dim">(bench)</span>'}`); }
+  const html=`<h2>Victory!</h2><p>+<b>${fmt(xp)}</b> XP each · +<b>${fmt(gold)}</b> gold${drops.length?` · found ${drops.map(d=>'<b>'+ITEMS[d].n+'</b>').join(', ')}`:''}</p>${B.v3lines&&B.v3lines.length?'<div class="ups">'+B.v3lines.join('<br>')+'</div>':''}${lines.length?'<div class="ups">'+lines.join('<br>')+'</div>':''}<p class="dim">Benched and fallen members get ${Math.round(BENCH_XP*100)}% XP.</p>`;
   await say(html,'Continue'); const r=B.res; const opts=B.opts; cleanupBattle(); r('win');
   if(!opts.noLevelPrompt) await levelPrompts(); }
 async function defeat(){ const opts=B.opts; const r=B.res; if(opts.arena){ cleanupBattle(); for(const c of partyChars()) if(c.hp<=0) c.hp=1; await say('<h2>Defeated</h2><p>You are carried out of the arena pit. No harm done — try again when you are stronger.</p>'); r('lose'); return; }
@@ -1526,13 +1548,13 @@ function renderTown(){ const T=TOWNS[G.town], id=G.town; const el=$('town'); el.
   el.innerHTML=`<div class="phead"><button class="btn back" id="t-leave">🚪 Leave town</button><div class="ptitle">${T.name}</div><button class="btn back" id="t-menu">☰</button></div>
    <div class="pbody"><img class="townbg" src="${bg}"><p class="dim center">${T.desc}</p>
    <div class="tgrid">
-    <button class="btn big tb" data-t="inn">🛏 Inn<small>Rest ${T.inn}g · swap party · save</small></button>
+    <button class="btn big tb" data-t="inn">🛏 Inn<small>Rest ${innCost(T)}g · spellbooks · save</small></button>
     <button class="btn big tb" data-t="talk">💬 Talk${people.some(p=>p.hot)?' <span class="dot">!</span>':''}<small>${people.length} people</small></button>
     <button class="btn big tb" data-t="weapon">⚔ Weapons<small>Blades, staves, bows</small></button>
     <button class="btn big tb" data-t="armor">🛡 Armor<small>Armor and shields</small></button>
     <button class="btn big tb" data-t="item">🧪 Items<small>Potions and accessories</small></button>
     <button class="btn big tb" data-t="sell">💰 Sell<small>Turn spare gear into gold</small></button>
-    ${T.temple?`<button class="btn big tb" data-t="temple">⛪ Temple<small>Change paths · stats</small></button>`:''}
+    ${T.temple?`<button class="btn big tb" data-t="temple">⛪ Temple<small>Reset skill trees · stats</small></button>`:''}
     ${id==='qadir'?`<button class="btn big tb" data-t="arena">🏟 Arena<small>Fights for gold</small></button>`:''}
     <button class="btn big tb" data-t="party">👥 Party<small>Gear, stats, paths</small></button>
     <button class="btn big tb" data-t="goals">📜 Goals<small>What to do next</small></button>
@@ -1673,7 +1695,7 @@ async function ending(){ playMusic('victory'); await talk(null,['The false sun g
 // ---- 09_menus.js ----
 // ---------------- menus: party, character, items, settings, help ----------------
 function openMainMenu(){ sfx('select'); const inTown=G.mode==='town'; const p=panel('☰ Menu',`<div class="tgrid">
-   <button class="btn big tb" data-m="party">👥 Party<small>Gear, stats, paths, rows</small></button>
+   <button class="btn big tb" data-m="party">👥 Party<small>Gear, skill trees, spellbooks</small></button>
    <button class="btn big tb" data-m="items">🧪 Items<small>Use potions, see key items</small></button>
    <button class="btn big tb" data-m="goals">📜 Goals<small>Quest log and hints</small></button>
    <button class="btn big tb" data-m="map">🗺 Map<small>${G.mode==='dungeon'?'Automap of this floor':'World map'}</small></button>
@@ -1682,7 +1704,7 @@ function openMainMenu(){ sfx('select'); const inTown=G.mode==='town'; const p=pa
    <button class="btn big tb" data-m="load">📂 Load<small>Or export / import a file</small></button>
    <button class="btn big tb" data-m="settings">⚙ Settings<small>Sound, text size, speed</small></button>
    <button class="btn big tb" data-m="help">❓ How to play<small>Controls and tips</small></button>
-   <button class="btn big tb" data-m="bestiary">📖 Bestiary<small>Monster weaknesses</small></button>
+   <button class="btn big tb" data-m="bestiary">📖 Bestiary<small>Monsters, weaknesses, loot</small></button>
   </div><p class="dim center">${GAME_TITLE} v${GAME_VERSION} · ${fmt(G.steps)} steps · Honor ${G.honor>0?'+':''}${G.honor}</p>
   <div class="row"><button class="btn" data-m="title">⏏ Title screen</button></div>`);
   p.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{ const m=b.dataset.m; sfx('select');
@@ -1853,7 +1875,7 @@ function openHelp(){ panel('❓ How to play',`<h3>Goal</h3><p>Recover the four S
 
 // ---- 11_save.js ----
 // ---------------- saves: autosave, 3 slots, export/import, migration ----------------
-const SAVE_VERSION=3;
+const SAVE_VERSION=4;
 const SLOT_KEY=i=>PREFIX+'slot'+i, AUTO_KEY=PREFIX+'auto';
 function serialize(){ const keep=JSON.parse(JSON.stringify(G,(k,v)=>k.startsWith('_')?undefined:v)); keep.v=SAVE_VERSION; keep.game=GAME_VERSION; keep.ts=Date.now(); for(const k of TRANSIENT_KEYS) delete keep[k]; if(!['world','town','dungeon'].includes(keep.mode)) keep.mode='world'; return keep; }
 // runtime-only flags (input locks etc.) must never be saved or restored: a save taken mid-step once kept busy=true and froze the party
@@ -2421,7 +2443,7 @@ async function worldFeature(f){ if(f.type==='town'){ enterTown(f.id); return; }
       const v=await ask('<p>Take the sky-skiff across the inland sea to the Citadel isle?</p>',[{label:'Sail',value:1,cls:'primary'},{label:'Stay',value:0}]); if(v){ VIEW.flash=0.9; G.pos={x:67,y:30}; wReveal(67,30,7); log('The skiff carries you to the isle.'); sfx('fanfare'); autosave(); } }
     else { const v=await ask('<p>Ride the skiff back to the Qadir shore?</p>',[{label:'Sail',value:1,cls:'primary'},{label:'Stay',value:0}]); if(v){ VIEW.flash=0.9; G.pos={x:83,y:30}; wReveal(83,30,7); log('Back on the Qadir shore.'); } } redraw(); return; }
   if(f.type==='shrine'){ const k='shrine_'+f.id; restParty(); sfx('heal'); let extra=''; if(!G.flags[k]){ G.flags[k]=1; for(const c of partyChars()) c.pts=(c.pts||0)+1; extra='<p class="good">A warm light fills you. Everyone in the party gains <b>+1 stat point</b> (spend it in 👥 Party).</p>'; }
-    refreshHUD(); autosave('shrine',{force:1}); await say(`<h3>⛩ ${f.name}</h3><p>Your party is fully healed. Your game was saved.</p>${extra}`); return; }
+    refreshHUD(); markRestSpot(); autosave('shrine',{force:1}); const sv=await ask(`<h3>⛩ ${f.name}</h3><p>Your party is fully healed. Your game was saved.</p>${extra}<p class="dim">You can rewrite spellbooks while you stand here.</p>`,[{label:'📖 Spellbooks',value:2},{label:'OK',value:1,cls:'primary'}]); if(sv===2) openBooksAll(); return; }
   if(f.type==='sign'||f.type==='pier'){ await say(`<p>${f.type==='sign'?'🪧 ':'⚓ '}${f.text}</p>`); return; } }
 // ---- dungeons: deepest floor and last position ----
 function enterDungeon(did,fi,atStairs){ enterDungeon_v01(did,fi,atStairs); G.deep=G.deep||{}; if(G.deep[did]==null||fi>G.deep[did]) G.deep[did]=fi; }
@@ -2934,5 +2956,682 @@ function openErrLog(){ let L=[]; try{ L=JSON.parse(localStorage.getItem(ERRLOG_K
   const p=panel('🩺 Problem log',`${L.length?L.map(x=>`<div class="lrow" style="padding:6px 0;border-bottom:1px solid #334"><b>${new Date(x.t).toLocaleString()}</b> · v${escapeHtml(x.v||'')} · ${escapeHtml(x.where||'')} · ${escapeHtml(x.mode||'')}<br>${escapeHtml(x.msg||'')}<br><span class="dim tiny">${escapeHtml(x.st||'')}</span></div>`).join(''):'<p>No problems recorded. 👍</p>'}
    <p class="dim">If something goes wrong, a screenshot of this page helps fix it fast.</p><div class="row"><button class="btn" id="el-clear">Clear log</button></div>`);
   p.querySelector('#el-clear').onclick=()=>{ try{ localStorage.removeItem(ERRLOG_KEY); }catch(_){} closePanel(p); openErrLog(); }; }
+
+// ---- 21_v03_rules.js ----
+// =================== v0.3.0 rules: spell schools, combos, skill trees, spellbooks, difficulty, economy ===================
+// ---- new statuses and the water element ----
+Object.assign(STATUS_INFO,{burn:['🔥','Burn','Fire damage every round'],chill:['🧊','Chill','Speed -30%. A second chill freezes'],freeze:['❄','Frozen','Cannot act. A physical hit shatters it for +60%'],
+  soak:['💧','Soaked','Volt deals +60% and may stun. Fire deals less'],hex:['🕯','Hex','Takes 20% more damage'],barrier:['💠','Barrier','Absorbs damage'],charge:['⚠','Charging','A big attack is coming next turn — Defend!']});
+ELEMS.water='💧 Water';
+const UNDEAD=new Set(['wraith','clerk','scholar','revenant']);
+function isUndead(u){ return isFoe(u)&&UNDEAD.has(u.id); }
+
+// ---- spell & skill rework: every school has its own job ----
+// Fire burns over time · Ice chills, then freezes · Volt jumps to a second foe and punishes Soaked foes · Water soaks · Holy sears the undead · Dark hexes and drains · Star ignores resistance
+const AB_REWORK={
+ flare:{p:1.3,st:['burn',0.5,3],desc:'Fire bolt. 50% chance to Burn (fire damage every round).'},
+ frost:{p:1.25,st:['chill',0.6,2],desc:'Ice shard. 60% Chill (slower); a second Chill freezes it solid.'},
+ spark:{p:1.2,chain:0.5,desc:'Lightning that jumps to a second foe at half power. +60% on Soaked foes.'},
+ firestorm:{p:0.95,st:['burn',0.35,3],desc:'Fire on every foe, 35% Burn each.'},
+ blizzard:{p:0.95,st:['chill',0.45,2],desc:'Ice on every foe, 45% Chill each.'},
+ tempest:{p:1.05,st:['stun',0.15,1],desc:'Lightning on every foe, 15% stun. Devastating on Soaked foes.'},
+ sleep_mist:{desc:'60% chance to put every foe to sleep. Any hit wakes them.'},
+ mana_siphon:{st:['hex',0.5,3],desc:'Dark bolt that refills your MP and may Hex (+20% damage taken).'},
+ smite:{p:1.2,desc:'Holy light. Undead take +30%.'},
+ holy_strike:{desc:'Holy melee strike for 150%. Undead take +30%.'},
+ judgment:{desc:'Holy strike for 220%. Undead take +30%.'},
+ divine_wrath:{p:1.4,desc:'Holy fire on every foe. Undead take +30%.'},
+ shadowbolt:{p:1.35,st:['hex',0.35,3],desc:'Dark bolt, 35% Hex (target takes +20% damage).'},
+ curse:{st2:['hex',1,3],desc:'Defense and magic resistance -30%, and a sure Hex (+20% damage taken).'},
+ life_leech:{desc:'Dark: steal HP from a foe (half the damage heals you).'},
+ doom_tide:{p:1.4,st:['hex',0.3,3],desc:'Dark wave on every foe, 30% Hex each.'},
+ starlight:{p:1.3,pen:0.5,desc:'Falling starlight that ignores half of magic resistance.'},
+ meteor_shard:{pen:0.3,desc:'Star rocks on every foe. Ignores 30% of resistance.'},
+ supernova:{pen:0.3,desc:'A star bursts on every foe. Ignores 30% of resistance.'},
+ stop:{st:['freeze',0.55,2],desc:'Stop time: 55% to freeze a foe for 2 turns. Physical hits shatter it.'},
+ incendiary:{st:['burn',0.3,3],desc:'Fire rounds at every foe, 30% Burn.'},
+ shock_round:{chain:0.4,desc:'Volt round for 125%; sparks jump to another foe.'},
+ tesla_coil:{desc:'Volt arcs on every foe, 25% stun. +60% on Soaked foes.'},
+ venom_shot:{desc:'Poisons the target (85%). Poison ignores defense.'},
+};
+for(const k in AB_REWORK) if(AB[k]) Object.assign(AB[k],AB_REWORK[k]);
+Object.assign(AB,{
+ // Blade · Spellblade
+ flame_edge:{name:'Flame Edge',k:'skill',mp:4,t:'enemy',e:'phys',p:1.3,el:'fire',st:['burn',0.5,3],desc:'A burning cut: 130% fire, 50% Burn.'},
+ frost_edge:{name:'Frost Edge',k:'skill',mp:5,t:'enemy',e:'phys',p:1.3,el:'ice',st:['chill',0.6,2],desc:'An icy cut: 130% ice, 60% Chill. Hit a frozen foe to shatter it.'},
+ storm_blade:{name:'Storm Blade',k:'skill',mp:10,t:'enemy',e:'phys',p:1.05,hits:2,el:'volt',chain:0.6,desc:'Two volt cuts at 105%; lightning jumps to another foe.'},
+ // Vanguard · Paladin
+ holy_guard:{name:'Holy Guard',k:'skill',mp:4,t:'self',e:'buff',buf:{def:1.3,res:1.3},dur:3,st:['taunt',1,3],desc:'Taunt, and defense and resistance +30% for 3 rounds.'},
+ consecrate:{name:'Consecrate',k:'skill',mp:7,t:'enemies',e:'phys',p:0.9,el:'holy',desc:'Holy shockwave at every foe (90%). Undead take +30%.'},
+ oath_of_light:{name:'Oath of Light',k:'skill',mp:12,t:'allies',e:'heal',pct:0.35,buf:{def:1.25},dur:3,desc:'Heal the whole party 35% of max HP and raise defense 25%.'},
+ // Arcanist · Tidecaller
+ tidal_lance:{name:'Tidal Lance',k:'spell',mp:4,t:'enemy',e:'mag',p:1.25,el:'water',st:['soak',1,3],desc:'Water lance that always Soaks. Follow with Volt for +60%.'},
+ glacier:{name:'Glacier',k:'spell',mp:7,t:'enemy',e:'mag',p:1.65,el:'ice',st:['chill',0.9,2],desc:'Crushing ice for 165%, 90% Chill. A chilled foe freezes solid.'},
+ maelstrom:{name:'Maelstrom',k:'spell',mp:16,t:'enemies',e:'mag',p:1.2,el:'water',st:['soak',1,3],desc:'A whirlpool on every foe that Soaks them all.'},
+ // Scout · Alchemist
+ firebomb:{name:'Firebomb',k:'skill',mp:5,t:'enemies',e:'phys',p:0.75,el:'fire',ranged:true,st:['burn',0.45,3],desc:'A thrown flask: 75% fire to every foe, 45% Burn.'},
+ frost_bomb:{name:'Frost Bomb',k:'skill',mp:6,t:'enemies',e:'phys',p:0.75,el:'ice',ranged:true,st:['chill',0.5,2],desc:'A freezing flask: 75% ice to every foe, 50% Chill.'},
+ panacea:{name:'Panacea',k:'skill',mp:10,t:'allies',e:'heal',pct:0.3,cure:true,desc:'Healing mist: everyone recovers 30% of max HP and is cured.'},
+ // Acolyte · Oracle
+ barrier:{name:'Barrier',k:'spell',mp:5,t:'ally',e:'barrier',p:1.3,desc:'A shield that absorbs damage (stronger than Mend) for 3 rounds.'},
+ blessing:{name:'Blessing',k:'spell',mp:9,t:'allies',e:'buff',buf:{atk:1.2,mag:1.2},dur:3,desc:'Party attack and magic +20% for 3 rounds.'},
+ miracle:{name:'Miracle',k:'spell',mp:24,t:'allies',e:'miracle',desc:'Revive every fallen ally at 40% HP and heal the living 25%.'},
+ // Machinist · Demolitionist
+ frag_grenade:{name:'Frag Grenade',k:'skill',mp:5,t:'enemies',e:'phys',p:0.85,el:'fire',ranged:true,st:['burn',0.3,3],desc:'Shrapnel and flame at every foe (85%), 30% Burn.'},
+ flashbang:{name:'Flashbang',k:'skill',mp:6,t:'enemies',e:'status',st:['blind',0.7,3],st2:['stun',0.2,1],desc:'70% Blind and 20% stun on every foe.'},
+ payload:{name:'Payload',k:'skill',mp:14,t:'enemies',e:'phys',p:1.6,el:'fire',ranged:true,pierce:true,desc:'A huge charge: 160% fire to every foe, ignores defense.'},
+ // Shade · Venomancer
+ toxin:{name:'Toxin',k:'spell',mp:3,t:'enemy',e:'status',st:['poison',1,4],st2:['hex',0.6,3],desc:'Sure poison and 60% Hex (+20% damage taken).'},
+ plague:{name:'Plague',k:'spell',mp:8,t:'enemies',e:'status',st:['poison',0.75,4],desc:'75% poison on every foe.'},
+ wither:{name:'Wither',k:'spell',mp:15,t:'enemies',e:'drain',p:1.0,el:'dark',st:['hex',0.6,3],desc:'Drain life from every foe and Hex them (60%).'},
+ // Brawler · Thunderfist
+ volt_palm:{name:'Volt Palm',k:'skill',mp:4,t:'enemy',e:'phys',p:1.35,el:'volt',chain:0.5,desc:'135% volt strike; the shock jumps to another foe.'},
+ thunder_stance:{name:'Thunder Stance',k:'skill',mp:5,t:'self',e:'status',st:['haste',1,3],st2:['counter',1,3],desc:'Haste and counter every attack for 3 rounds.'},
+ raijin:{name:'Raijin',k:'skill',mp:12,t:'rand',e:'phys',p:0.6,hits:6,el:'volt',desc:'Six lightning blows at random foes (60% each).'},
+ // Starseer · Voidcaller
+ void_bolt:{name:'Void Bolt',k:'spell',mp:4,t:'enemy',e:'mag',p:1.35,el:'dark',pen:0.5,desc:'Dark bolt that ignores half of magic resistance.'},
+ event_horizon:{name:'Event Horizon',k:'spell',mp:9,t:'enemies',e:'mag',p:0.9,el:'dark',st:['slow',0.6,3],desc:'Dark pull on every foe, 60% Slow.'},
+ singularity:{name:'Singularity',k:'spell',mp:20,t:'enemies',e:'sgrav',p:0.22,desc:'Crushes every foe: removes 22% of current HP (8% on bosses), then dark damage.'},
+});
+// ---- enemies: element statuses, water attacks and boss big moves ----
+Object.assign(EACT.firebolt,{st:['burn',0.3,3]}); Object.assign(EACT.chill,{st:['chill',0.35,2]}); Object.assign(EACT.blizzard_all,{st:['chill',0.25,2]}); Object.assign(EACT.fire_all,{st:['burn',0.25,3]});
+Object.assign(EACT,{
+ tidal_spray:{name:'Tidal Spray',t:'all',e:'mag',p:0.55,el:'water',st:['soak',0.6,3]},
+ iron_quake:{name:'Furnace Quake',t:'all',e:'phys',p:1.2,big:1},
+ drown_tide:{name:'Drowning Tide',t:'all',e:'mag',p:0.95,el:'water',st:['soak',0.8,3],big:1},
+ prism_nova:{name:'Prism Nova',t:'all',e:'mag',p:1.2,elFromShift:1,big:1},
+ black_star:{name:'Black Starfall',t:'all',e:'mag',p:1.05,el:'dark',st:['hex',0.4,3],big:1},
+ sunlance:{name:'Sunlance',t:'all',e:'mag',p:1.25,el:'fire',st:['burn',0.5,3],big:1},
+});
+if(ENEMIES.sprite) ENEMIES.sprite.acts.push(['tidal_spray',1]); if(ENEMIES.crab) ENEMIES.crab.acts.push(['tidal_spray',1]); for(const k of ['clerk','sprite']) if(ENEMIES[k]) ENEMIES[k].hp=Math.round(ENEMIES[k].hp*0.85);
+// bosses fight in phases and warn you a turn before their big move
+const BOSSV3={
+ ironmaw:{big:'iron_quake',phases:[{at:0.6,msg:'Ironmaw\'s furnace heart glows red-hot! <b>Attack up.</b>',buf:{atk:1.2}},{at:0.3,msg:'Ironmaw goes berserk and speeds up!',st:'haste'}]},
+ scholar:{big:'drown_tide',phases:[{at:0.6,msg:'The Scholar opens a forbidden page… <b>Magic up.</b>',buf:{mag:1.2}},{at:0.3,msg:'The Scholar calls the drowned to his side!',summon:'clerk'}]},
+ warden:{big:'prism_nova',phases:[{at:0.6,msg:'The Warden\'s facets harden. <b>Defense up.</b>',buf:{def:1.3,res:1.3}},{at:0.3,msg:'The Warden spins faster and faster!',st:'haste'}]},
+ veyl:{big:'black_star',phases:[{at:0.6,msg:'Veyl: "Kneel!" The shards orbit faster. <b>Magic up.</b>',buf:{mag:1.2}},{at:0.3,msg:'Veyl draws on the shards to mend himself!',heal:0.05}]},
+ veyl2:{big:'sunlance',phases:[{at:0.5,msg:'The false sun flares white-hot! <b>Everything up.</b>',buf:{atk:1.15,mag:1.15}}]},
+};
+// ---- economy: normal fights pay about 20% less ----
+for(const id in ENEMIES) ENEMIES[id].gold=Math.max(1,Math.round(ENEMIES[id].gold*0.8));
+function sellPrice(id){ const it=ITEMS[id]; if(!it||it.unique) return 0; return Math.floor((it.price||200)*0.35); }
+function avgPartyLv(){ const P=partyChars(); return P.length?P.reduce((a,c)=>a+c.lv,0)/P.length:1; }
+function innCost(T){ return Math.max(T.inn,Math.round(6+avgPartyLv()*6)); }
+
+// ---- difficulty (⚙ Settings, change any time) ----
+const DIFF={story:{name:'Story',hp:1.0,dmg:0.9,bhp:0.75,bdmg:0.75,focus:1,ai:0,desc:'Gentle fights for enjoying the story.'},normal:{name:'Normal',hp:2.1,dmg:1.4,bhp:1.15,bdmg:0.95,focus:1.2,ai:1,desc:'The intended challenge. Monsters fight smart.'},hard:{name:'Hard',hp:2.6,dmg:1.6,bhp:1.45,bdmg:1.15,focus:2,ai:2,desc:'Tough monsters that focus your weak spots.'}};
+function diffKey(){ const v=prefGet('diff','normal'); return DIFF[v]?v:'normal'; }
+function diffCfg(){ return DIFF[diffKey()]; }
+{ const mf0=mkFoe; mkFoe=function(id){ const f=mf0(id); const D=diffCfg(); const L=f.E.lv||1; const hp=f.boss?D.bhp:D.hp*(L<=3?0.85:1), dm=f.boss?D.bdmg:D.dmg*(L<=5?1.0:L<=11?0.92:0.8); f.maxhp=f.hp=Math.max(1,Math.round(f.maxhp*hp)); f.atk*=dm; f.mag*=dm; return f; }; }
+
+// ---- combos ----
+function comboCheck(u,t,el,kind){ if(!t) return null; const st=uSt(t); let m=1; const L=[]; const after=[];
+  if(el==='volt'&&st.soak){ m*=1.6; L.push('⚡💧 Conduct! +60%'); delete st.soak; after.push(()=>{ if(uAlive(t)&&!immune(t,'stun')&&chance(t.boss?0.15:0.4)) applyStatus(t,'stun',1,1); }); }
+  if(kind==='phys'&&st.freeze){ m*=1.6; L.push('❄💥 Shatter! +60%'); delete st.freeze; }
+  if(el==='ice'&&st.burn){ m*=1.35; L.push('♨ Steam burst! +35%'); delete st.burn; after.push(()=>{ if(uAlive(t)&&chance(0.5)) applyStatus(t,'blind',1,2); }); }
+  else if(el==='fire'&&(st.chill||st.freeze)){ m*=1.25; L.push('♨ Thermal shock! +25%'); delete st.chill; delete st.freeze; }
+  if(el==='fire'&&st.soak){ m*=0.7; L.push('💧 The water dulls the fire.'); delete st.soak; }
+  if(el==='fire'&&kind==='mag'&&st.burn&&isFoe(t)){ after.push(()=>{ const o=liveFoes().filter(f=>f!==t&&!uSt(f).burn); if(o.length){ const n=pick(o); applyStatus(n,'burn',1,3); bLog('🔥 Wildfire spreads to '+n.name+'!'); } }); }
+  if(el==='holy'&&isUndead(t)){ m*=1.3; L.push('✨ The undead burns! +30%'); }
+  if(!L.length&&!after.length) return null; return {m,label:L.join(' '),after:()=>after.forEach(f=>f())}; }
+function dmgTakenMod(t){ const st=uSt(t); return st.hex?1.2:1; }
+function statusBonus(t,s){ const a=B&&B.acting; if(!a||isFoe(a)||!isFoe(t)) return 0; return treeAdd(a,'stp'); }
+
+// =================== skill trees ===================
+// Each class has 3 branches (the two old paths + one new). Points: 1 per level after the first + 1 per story boss beaten.
+// Branch nodes: skill (Lv4) → passive ×3 → skill (Lv7) → passive ×3 → capstone (Lv12, 2 points). Taking one capstone locks the other two.
+const TREE_NEW={
+ blade:{spellblade:{name:'Spellblade',desc:'Elemental cuts: burn, chill and lightning.',gr:{int:0.4,str:0.2},abil:[[4,'flame_edge'],[7,'frost_edge'],[12,'storm_blade']]}},
+ vanguard:{paladin:{name:'Paladin',desc:'Holy guard, group healing and anti-undead.',gr:{spi:0.5,vit:0.2},abil:[[4,'holy_guard'],[7,'consecrate'],[12,'oath_of_light']]}},
+ arcanist:{tidecaller:{name:'Tidecaller',desc:'Soak foes, freeze them, set up Volt combos.',gr:{int:0.4,spi:0.2},abil:[[4,'tidal_lance'],[7,'glacier'],[12,'maelstrom']]}},
+ scout:{alchemist:{name:'Alchemist',desc:'Thrown flasks for groups and party healing.',gr:{int:0.4,agi:0.2},abil:[[4,'firebomb'],[7,'frost_bomb'],[12,'panacea']]}},
+ acolyte:{oracle:{name:'Oracle',desc:'Barriers, blessings and mass revival.',gr:{spi:0.4,int:0.2},abil:[[4,'barrier'],[7,'blessing'],[12,'miracle']]}},
+ machinist:{demolitionist:{name:'Demolitionist',desc:'Explosives that hit every foe.',gr:{str:0.3,vit:0.3},abil:[[4,'frag_grenade'],[7,'flashbang'],[12,'payload']]}},
+ shade:{venomancer:{name:'Venomancer',desc:'Poison, hexes and life drain.',gr:{int:0.5,spi:0.1},abil:[[4,'toxin'],[7,'plague'],[12,'wither']]}},
+ brawler:{thunderfist:{name:'Thunderfist',desc:'Lightning fists that chain between foes.',gr:{agi:0.4,str:0.2},abil:[[4,'volt_palm'],[7,'thunder_stance'],[12,'raijin']]}},
+ starseer:{voidcaller:{name:'Voidcaller',desc:'Dark gravity that crushes groups.',gr:{int:0.5},abil:[[4,'void_bolt'],[7,'event_horizon'],[12,'singularity']]}},
+};
+for(const k in TREE_NEW) Object.assign(CLASSES[k].paths,TREE_NEW[k]);
+const TREE_PAS={
+ duelist:[['Quick Feet',{agi:2},'+2 Agility'],['Keen Edge',{crit:0.03},'+3% critical chance']], warden:[['Thick Skin',{hp:0.04},'+4% max HP'],['Steel Nerve',{def:0.05},'+5% defense']], spellblade:[['Arcane Edge',{int:2},'+2 Intellect'],['Elemental Flow',{phys:0.04},'+4% weapon damage']],
+ bastion:[['Bulk',{vit:2},'+2 Vitality'],['Bracing',{def:0.05},'+5% defense']], reaver:[['Brute',{str:2},'+2 Strength'],['Bloodlust',{phys:0.05},'+5% weapon damage']], paladin:[['Faith',{spi:2},'+2 Spirit'],['Warding',{res:0.06},'+6% magic resistance']],
+ stormcaller:[['Fire Mastery',{el_fire:0.06},'+6% fire spells'],['Storm Mastery',{el_volt:0.06,el_ice:0.06},'+6% volt and ice spells']], hexer:[['Insight',{stp:0.04},'+4% status chance'],['Deep Well',{mp:0.06},'+6% max MP']], tidecaller:[['Tide Mastery',{el_water:0.08},'+8% water spells'],['Cold Heart',{el_ice:0.06},'+6% ice spells']],
+ ranger:[['Eagle Eye',{crit:0.03},'+3% critical chance'],['Draw Weight',{str:2},'+2 Strength']], trickster:[['Light Step',{agi:2},'+2 Agility'],['Dirty Tricks',{stp:0.05},'+5% status chance']], alchemist:[['Brewer',{int:2},'+2 Intellect'],['Field Medic',{heal:0.08},'+8% healing']],
+ cleric:[['Devotion',{heal:0.06},'+6% healing'],['Calm Mind',{mp:0.06},'+6% max MP']], templar:[['Holy Might',{str:2},'+2 Strength'],['Zeal',{el_holy:0.07},'+7% holy spells']], oracle:[['Clarity',{spi:2},'+2 Spirit'],['Foresight',{res:0.06},'+6% magic resistance']],
+ gunslinger:[['Steady Hand',{crit:0.03},'+3% critical chance'],['Hot Loads',{phys:0.05},'+5% weapon damage']], tinker:[['Gadgeteer',{int:2},'+2 Intellect'],['Capacitors',{el_volt:0.07},'+7% volt spells']], demolitionist:[['Blast Radius',{phys:0.04},'+4% weapon damage'],['Hard Hat',{hp:0.04},'+4% max HP']],
+ nightblade:[['Shadow Speed',{agi:2},'+2 Agility'],['Killer Instinct',{crit:0.03},'+3% critical chance']], hexbinder:[['Dark Pact',{el_dark:0.07},'+7% dark spells'],['Malice',{stp:0.04},'+4% status chance']], venomancer:[['Toxicology',{int:2},'+2 Intellect'],['Virulence',{stp:0.05},'+5% status chance']],
+ tiger:[['Tiger Power',{str:2},'+2 Strength'],['Ferocity',{phys:0.05},'+5% weapon damage']], ironmonk:[['Iron Body',{vit:2},'+2 Vitality'],['Stillness',{def:0.05},'+5% defense']], thunderfist:[['Static',{agi:2},'+2 Agility'],['Charged Fists',{phys:0.04},'+4% weapon damage']],
+ chrono:[['Quickening',{spd:1},'+1 speed'],['Timekeeper',{mp:0.06},'+6% max MP']], astral:[['Starborn',{int:2},'+2 Intellect'],['Radiance',{el_holy:0.06,el_none:0.06},'+6% holy and star spells']], voidcaller:[['Abyssal Mind',{el_dark:0.07},'+7% dark spells'],['Null Shell',{res:0.05},'+5% magic resistance']],
+};
+const TREE_CACHE={};
+function treeOf(clsId){ if(TREE_CACHE[clsId]) return TREE_CACHE[clsId]; const C=CLASSES[clsId]; const br=[];
+  for(const [k,pa] of Object.entries(C.paths)){ const pas=TREE_PAS[k]||[['Training',{hp:0.03},'+3% max HP'],['Practice',{def:0.03},'+3% defense']]; const a=pa.abil;
+    const n=[{id:k+':1',br:k,kind:'ab',ab:a[0][1],lv:4,cost:1,ranks:1},{id:k+':p1',br:k,kind:'pas',name:pas[0][0],mods:pas[0][1],desc:pas[0][2],lv:5,cost:1,ranks:3,req:k+':1'},
+      {id:k+':2',br:k,kind:'ab',ab:a[1][1],lv:7,cost:1,ranks:1,req:k+':1'},{id:k+':p2',br:k,kind:'pas',name:pas[1][0],mods:pas[1][1],desc:pas[1][2],lv:9,cost:1,ranks:3,req:k+':2'},
+      {id:k+':cap',br:k,kind:'ab',ab:a[2][1],lv:12,cost:2,ranks:1,req:k+':2',cap:1,need:4}];
+    br.push({key:k,name:pa.name,desc:pa.desc,gr:pa.gr,hpL:pa.hpL,arm:pa.arm,nodes:n}); }
+  return TREE_CACHE[clsId]=br; }
+function treeNode(c,id){ for(const b of treeOf(c.cls)) for(const n of b.nodes) if(n.id===id) return n; return null; }
+function treeRank(c,id){ return (c.tree&&c.tree[id])||0; }
+function treeSpent(c){ let s=0; for(const id in (c.tree||{})){ const n=treeNode(c,id); if(n) s+=n.cost*c.tree[id]; } return s; }
+function treeEarned(c){ return Math.max(0,c.lv-1)+((G&&G.bossPts)||0); }
+function treePts(c){ return Math.max(0,treeEarned(c)-treeSpent(c)); }
+function branchSpent(c,k){ let s=0; for(const id in (c.tree||{})){ const n=treeNode(c,id); if(n&&n.br===k) s+=n.cost*c.tree[id]; } return s; }
+function capTaken(c){ for(const b of treeOf(c.cls)) if(treeRank(c,b.key+':cap')) return b.key; return null; }
+function treeWhyNot(c,n){ if(treeRank(c,n.id)>=n.ranks) return 'Maxed'; if(c.lv<n.lv) return 'Needs Lv '+n.lv; if(n.req&&!treeRank(c,n.req)) return 'Learn the one above first';
+  if(n.cap){ const ct=capTaken(c); if(ct&&ct!==n.br) return '🔒 Locked: you took another capstone'; if(branchSpent(c,n.br)<n.need) return `Spend ${n.need} points in this branch first`; }
+  if(treePts(c)<n.cost) return `Needs ${n.cost} point${n.cost>1?'s':''}`; return ''; }
+function treeBuy(c,id){ const n=treeNode(c,id); if(!n||treeWhyNot(c,n)) return false; const ohp=maxHP(c), omp=maxMP(c); c.tree=c.tree||{}; c.tree[id]=(c.tree[id]||0)+1; syncPath(c); c.hp+=Math.max(0,maxHP(c)-ohp); c.mp+=Math.max(0,maxMP(c)-omp); clampHPMP(c); syncBook(c); return true; }
+function treeReset(c){ c.tree={}; syncPath(c); clampHPMP(c); syncBook(c); }
+// the branch with the most points sets your stat growth (and heavy armor for Warden / Templar), like the old paths did
+function syncPath(c){ let best=null,bv=0; for(const b of treeOf(c.cls)){ const v=branchSpent(c,b.key); if(v>bv){ bv=v; best=b.key; } } c.path=best; }
+function treeAdd(c,k){ if(!c||!c.tree) return 0; let v=0; for(const id in c.tree){ const n=treeNode(c,id); if(n&&n.kind==='pas'&&n.mods[k]) v+=n.mods[k]*c.tree[id]; } return v; }
+function treeMod(c,k){ return 1+treeAdd(c,k); }
+// abilities now come from the class (by level), the skill tree and the discipline
+function abilities(c){ const C=cls(c); const out=C.abil.filter(([l])=>c.lv>=l).map(a=>a[1]); for(const id in (c.tree||{})){ const n=treeNode(c,id); if(n&&n.kind==='ab'&&c.tree[id]&&!out.includes(n.ab)) out.push(n.ab); }
+  if(c.disc&&DISCIPLINES[c.disc]&&!out.includes(DISCIPLINES[c.disc].abil)) out.push(DISCIPLINES[c.disc].abil); return out; }
+function nextAbilities(c){ const C=cls(c); const out=[]; for(const [l,a] of C.abil) if(c.lv<l) out.push([l,a]); return out; }
+function pendingChoice(c){ if(c.lv>=DISC_LV&&!c.disc) return 'disc'; return null; }
+function autoTree(c,pref){ const T=treeOf(c.cls); let k=pref||c.path||(c._autoBr=c._autoBr||T[Math.floor(Math.random()*T.length)].key); let guard=0;
+  while(treePts(c)>0&&guard++<60){ const b=T.find(x=>x.key===k)||T[0]; const order=[b.nodes[0],b.nodes[2],b.nodes[4],b.nodes[1],b.nodes[3]]; const n=order.find(n=>!treeWhyNot(c,n));
+    if(n){ treeBuy(c,n.id); continue; } const other=T.flatMap(x=>x.nodes).find(n=>!n.cap&&!treeWhyNot(c,n)); if(other){ treeBuy(c,other.id); continue; } break; } }
+
+// ---- stat hooks: tree passives, companion backgrounds, weapon growth ----
+const BACKGROUNDS={
+ veteran:{name:'Veteran',desc:'+2 Strength, -1 Intellect',bonus:{str:2,int:-1}}, scholar:{name:'Bookworm',desc:'+2 Intellect, -1 Strength',bonus:{int:2,str:-1}},
+ street:{name:'Street-born',desc:'+2 Agility, -1 Vitality',bonus:{agi:2,vit:-1}}, farmhand:{name:'Farmhand',desc:'+2 Vitality, -1 Agility',bonus:{vit:2,agi:-1}},
+ devout:{name:'Devout',desc:'+2 Spirit, -1 Strength',bonus:{spi:2,str:-1}}, drifter:{name:'Drifter',desc:'+1 Agility, +1 Strength, -1 Spirit',bonus:{agi:1,str:1,spi:-1}},
+};
+const WGROW_KILLS=12, WGROW_MAX=5;
+function wLv(c,id){ if(!id) return 0; return Math.min(WGROW_MAX,Math.floor(((c.wk&&c.wk[id])||0)/WGROW_KILLS)); }
+{ const st0=stat; stat=function(c,s){ let v=st0(c,s); const bg=c.bg&&BACKGROUNDS[c.bg]; if(bg&&bg.bonus[s]) v+=bg.bonus[s]; v+=Math.floor(treeAdd(c,s)); return Math.max(1,v); }; }
+{ const h0=maxHP; maxHP=function(c){ return Math.max(1,Math.round(h0(c)*treeMod(c,'hp'))); }; }
+// fights last longer now, so every hero gets 30% more MP to keep spells and skills usable
+{ const m0=maxMP; maxMP=function(c){ return Math.max(0,Math.round(m0(c)*1.3*treeMod(c,'mp'))); }; }
+{ const a0=cAtk; cAtk=function(c){ return a0(c)+2*wLv(c,c.eq.weapon); }; }
+{ const g0=cMag; cMag=function(c){ const w=c.eq.weapon&&ITEMS[c.eq.weapon]; return g0(c)+((w&&w.mag)?2*wLv(c,c.eq.weapon):0); }; }
+{ const d0=cDef; cDef=function(c){ return Math.round(d0(c)*treeMod(c,'def')); }; }
+{ const r0=cRes; cRes=function(c){ return Math.round(r0(c)*treeMod(c,'res')); }; }
+{ const s0=cSpd; cSpd=function(c){ return s0(c)+Math.round(treeAdd(c,'spd')); }; }
+{ const k0=cCrit; cCrit=function(c){ return k0(c)+treeAdd(c,'crit'); }; }
+{ const hp0=healPower; healPower=function(u){ return hp0(u)*(isFoe(u)?1:treeMod(u,'heal')); }; }
+
+// =================== spellbooks ===================
+// Spells (not skills) must be written in your spellbook to be cast in battle. Everyone starts with 4 pages; bigger books add more.
+Object.assign(ITEMS,{
+ book_apprentice:{n:'Apprentice Grimoire',s:'book',slots:5,price:600,note:'Spellbook: 5 spell pages.'},
+ book_sand:{n:'Sandbound Codex',s:'book',slots:6,price:1500,note:'Spellbook: 6 spell pages.'},
+ book_drowned:{n:'Drowned Codex',s:'book',slots:6,unique:1,note:'Spellbook: 6 pages. Water and ice spells +10%.',elB:{water:0.1,ice:0.1}},
+ book_prism:{n:'Prism Atlas',s:'book',slots:7,unique:1,note:'Spellbook: 7 pages.'},
+ book_laurel:{n:'Laurel Folio',s:'book',slots:8,unique:1,note:'Arena Gold prize. Spellbook: 8 pages.'},
+ book_grand:{n:'Grand Grimoire',s:'book',slots:9,unique:1,note:'Arena Champion prize. Spellbook: 9 pages, the largest.'},
+ trophy_bronze:{n:'Bronze Laurel',s:'key',desc:'Arena trophy: first pit victory.'}, trophy_silver:{n:'Silver Laurel',s:'key',desc:'Arena trophy: three pit victories and Tolli beaten.'},
+ trophy_gold:{n:'Gold Laurel',s:'key',desc:'Arena trophy: the Grand bout won.'}, trophy_champ:{n:'Champion\'s Crown',s:'key',desc:'Arena trophy: three Grand bouts won.'},
+});
+SLOT_NAME.book='Spellbook';
+if(TOWNS.vessa) TOWNS.vessa.shop.item.push('book_apprentice'); if(TOWNS.mirelow) TOWNS.mirelow.shop.item.push('book_apprentice'); if(TOWNS.qadir) TOWNS.qadir.shop.item.push('book_apprentice','book_sand');
+{ const ce0=canEquip; canEquip=function(c,id){ const it=ITEMS[id]; if(it&&it.s==='book') return true; return ce0(c,id); }; }
+{ const tm0=treeMod; treeMod=function(c,k){ let v=tm0(c,k); if(k.startsWith('el_')&&c&&c.eq&&c.eq.book){ const b=ITEMS[c.eq.book]; if(b&&b.elB&&b.elB[k.slice(3)]) v+=b.elB[k.slice(3)]; } return v; }; }
+const BOOK_BASE=4;
+function bookCap(c){ const b=c.eq&&c.eq.book&&ITEMS[c.eq.book]; return b&&b.slots?b.slots:BOOK_BASE; }
+function knownSpells(c){ return abilities(c).filter(a=>AB[a]&&AB[a].k==='spell'); }
+// keep the book valid; newly learned spells go in automatically while there is room
+function syncBook(c,quiet){ const known=knownSpells(c); c.book=(c.book||[]).filter(a=>known.includes(a)); c.bookKnown=(c.bookKnown||[]).filter(a=>known.includes(a));
+  const cap=bookCap(c); while(c.book.length>cap) c.book.pop(); let full=0;
+  for(const a of known){ if(c.bookKnown.includes(a)) continue; c.bookKnown.push(a); if(c.book.length<cap) c.book.push(a); else full++; }
+  if(full&&!quiet&&typeof toast==='function') toast(`📖 ${escapeHtml(c.name)}'s spellbook is full. Swap spells at an inn, shrine or spring.`); return c.book; }
+function battleAbilities(c){ const book=syncBook(c,true); return abilities(c).filter(a=>!AB[a]||AB[a].k!=='spell'||book.includes(a)); }
+// you may rewrite spellbooks in town, at a dungeon spring, or at a shrine you are standing on
+function restSpotHere(){ const r=G&&G._restSpot; if(!r) return false; const p=G.mode==='dungeon'?G.dpos:G.pos; return !!p&&r.mode===G.mode&&r.x===p.x&&r.y===p.y&&(G.mode!=='dungeon'||(r.did===G.dpos.did&&r.fi===G.dpos.fi)); }
+function markRestSpot(){ const p=G.mode==='dungeon'?G.dpos:G.pos; if(!p) return; G._restSpot={mode:G.mode,x:p.x,y:p.y,did:p.did,fi:p.fi}; }
+function canEditBook(){ return !!G&&!B&&(G.mode==='town'||restSpotHere()); }
+{ const eq0=equip; equip=function(c,id){ const r=eq0(c,id); if(r&&ITEMS[id]&&ITEMS[id].s==='book') syncBook(c); return r; }; }
+{ const ue0=unequip; unequip=function(c,slot){ ue0(c,slot); if(slot==='book') syncBook(c); }; }
+{ const gx0=gainXP; gainXP=function(c,amt){ const u=gx0(c,amt); if(u.length) syncBook(c,true); return u; }; }
+
+// =================== save format v4 ===================
+function bossCount(s){ return ['mine','archive','spire','citadel'].filter(d=>s.flags&&s.flags[d+'_done']).length; }
+function ensureV4(s){ if(!s||!s.chars) return s; if(typeof s.bossPts!=='number'||!isFinite(s.bossPts)) s.bossPts=bossCount(s); s.kills=s.kills||{}; s.arena=s.arena||{wins:{},total:{},trophies:{}}; s.arena.wins=s.arena.wins||{}; s.arena.total=s.arena.total||{}; s.arena.trophies=s.arena.trophies||{};
+  const G0=G; G=s; try{ for(const id in s.chars){ const c=s.chars[id]; if(!c||!CLASSES[c.cls]) continue; if(!c.tree||typeof c.tree!=='object') c.tree={}; for(const k of Object.keys(c.tree)) if(!treeNode(c,k)||!(c.tree[k]>0)) delete c.tree[k];
+      if(!Array.isArray(c.book)) c.book=[]; if(!Array.isArray(c.bookKnown)) c.bookKnown=[]; if(!c.wk||typeof c.wk!=='object') c.wk={}; if(!Array.isArray(c.loadouts)) c.loadouts=[null,null]; if(c.bg&&!BACKGROUNDS[c.bg]) c.bg=null; if(c.eq&&c.eq.book===undefined) c.eq.book=null; } }
+  finally{ G=G0; } return s; }
+MIGRATIONS[3]=s=>{ // v0.3.0: old paths become skill-tree branches (points refunded into the same branch), spells fill the new spellbook, one free respec each
+  s.bossPts=bossCount(s); ensureV4(s); const G0=G; G=s;
+  try{ for(const id in s.chars){ const c=s.chars[id]; if(!c||!CLASSES[c.cls]) continue; const old=c.path&&CLASSES[c.cls].paths[c.path]?c.path:null; c.tree={}; c.freeRespec=1;
+      if(old){ const b=treeOf(c.cls).find(x=>x.key===old); const order=[b.nodes[0],b.nodes[2],b.nodes[1],b.nodes[1],b.nodes[1],b.nodes[3],b.nodes[3],b.nodes[4],b.nodes[3]]; for(const n of order){ if(!treeWhyNot(c,n)){ c.tree[n.id]=(c.tree[n.id]||0)+1; } } }
+      c.path=old; syncPath(c); if(old&&!c.path) c.path=old; c.book=[]; c.bookKnown=[]; syncBook(c,true); c.hp=Math.min(c.hp,maxHP(c)); c.mp=Math.min(c.mp,maxMP(c)); } }
+  finally{ G=G0; } s._v4note=1; s.v=4; return s; };
+{ const v0=validate; validate=function(s){ ensureV4(s); return v0(s); }; }
+{ const n0=newGameState; newGameState=function(o){ const g=n0(o); g.v=SAVE_VERSION; ensureV4(g); for(const id in g.chars) g.chars[id].freeRespec=1; return g; }; }
+{ const r0=recruit; recruit=function(id){ r0(id); const c=G.chars[id]; if(c){ ensureV4(G); if(c.freeRespec==null) c.freeRespec=1; syncBook(c,true); } }; }
+// "Best picks": fill the book with heals and revival first, then the strongest attacks, then support
+function autoBook(c){ const known=knownSpells(c); const sc=a=>{ const A=AB[a]; if(A.e==='revive'||A.e==='miracle') return 200+A.mp; if(A.e==='heal') return 150+A.mp; if(['mag','drain','sgrav','gravity'].includes(A.e)) return 100+A.mp*(A.t==='enemies'?1.2:1); if(A.e==='cure') return 20; return 60+A.mp; };
+  c.book=known.slice().sort((a,b)=>sc(b)-sc(a)).slice(0,bookCap(c)); c.bookKnown=known.slice(); return c.book; }
+
+// ---- 22_v03_battle.js ----
+// =================== v0.3.0 battles: readable pacing, named damage, active turn, full log, smarter monsters, boss phases ===================
+const SPEED_NAME={normal:'Readable',fast:'Fast',instant:'Instant'};
+function speedKey(){ const v=prefGet('speed','normal'); return SPEED_NAME[v]?v:'normal'; }
+function numLife(){ return Math.round(44*({normal:2.1,fast:1,instant:0.55}[speedKey()])); }
+// --- the full battle log (📜 Log button; the fight pauses while it is open) ---
+{ const bl0=bLog; bLog=function(msg){ bl0(msg); if(B){ (B.full=B.full||[]).push({r:B.round,m:msg}); if(B.full.length>400) B.full.shift(); } }; }
+function openBattleLog(){ if(!B) return; B.paused=true; const L=B.full||[]; let html='', r=-1; const rows=L.slice().reverse();
+  for(const x of rows){ if(x.r!==r){ r=x.r; html+=`<h3 class="logr">${r?'Round '+r:'Start'}</h3>`; } html+=`<div class="logl">${x.m}</div>`; }
+  panel('📜 Battle log',`<p class="dim">Newest first. <b>The battle is paused</b> while this is open.</p><div class="blogfull">${html||'<p class="dim">Nothing yet.</p>'}</div>`,{toMap:false,backLabel:'Back to battle',onBack:()=>{ if(B) B.paused=false; }}); }
+function cycleSpeed(){ const order=['normal','fast','instant']; const v=order[(order.indexOf(speedKey())+1)%3]; prefSet('speed',v); sfx('select'); speedBtn(); toast('Battle speed: <b>'+SPEED_NAME[v]+'</b>'); }
+function speedBtn(){ const b=$('b-spdbtn'); if(b) b.innerHTML='⏩ '+SPEED_NAME[speedKey()]; }
+{ const lb=$('b-logbtn'), sb=$('b-spdbtn'); if(lb) lb.onclick=()=>{ sfx('select'); openBattleLog(); }; if(sb) sb.onclick=cycleSpeed; }
+{ const sb0=startBattle; startBattle=function(group,opts){ for(const c of partyChars()) c._bar=0; const p=sb0.apply(this,arguments); if(B){ B.paused=false; B.full=B.full||[]; B.v3lines=[]; } speedBtn(); return p; }; }
+// --- whose turn it is ---
+function bTurnOrder(acts){ const el=$('b-order'); if(!el||!B) return; const cur=B.acting; const ci=cur?acts.findIndex(a=>a.actor===cur):-1;
+  el.innerHTML=acts.map((a,i)=>({a,i})).filter(({a})=>uAlive(a.actor)||a.actor===cur).map(({a,i})=>`<span class="${isFoe(a.actor)?'bad':'good'}${a.actor===cur?' now':''}${ci>=0&&i<ci?' past':''}">${a.actor===cur?'▶ ':''}${escapeHtml(a.actor.name)}</span>`).join(' › '); }
+{ const rp0=bRenderParty; bRenderParty=function(){ rp0(); if(!B||!B.acting||isFoe(B.acting)) return; const card=document.querySelector(`.bcard[data-id="${B.acting.id}"]`); if(card) card.classList.add('acting'); }; }
+{ const bd0=bDraw; bDraw=function(){ bd0(); if(!B) return; const u=B.acting; if(!u) return; const x=$('bcv').getContext('2d'); const t=performance.now()/1000; x.save();
+  if(isFoe(u)&&uAlive(u)){ const w=(u.sz||100)*(u.asp||1); x.globalAlpha=0.55+0.3*Math.sin(t*8); x.strokeStyle='#f8e070'; x.lineWidth=4; x.beginPath(); x.ellipse(u.x,u.y+2,w*0.42,(u.sz||100)*0.09,0,0,Math.PI*2); x.stroke(); x.globalAlpha=1; }
+  const label=(isFoe(u)?'▶ ':'▶ ')+u.name+(isFoe(u)?'':' (your side)'); x.font='bold 17px Pixelify, monospace'; const tw=x.measureText(label).width; x.fillStyle='rgba(0,0,0,0.65)'; x.fillRect(6,6,tw+16,26); x.fillStyle=isFoe(u)?'#ff9a8a':'#9ff0a0'; x.textAlign='left'; x.fillText(label,14,25); x.restore(); }; }
+// --- floating numbers that say who did it, and stay long enough to read ---
+function fxLayer(){ let l=$('b-pfx'); if(!l){ l=document.createElement('div'); l.id='b-pfx'; $('battle').appendChild(l); } return l; }
+function fxNum(u,txt,col){ if(!B) return; const a=B.acting; const sub=a&&a!==u&&/^\d+$/.test(String(txt))?a.name:null; const life=numLife();
+  if(isFoe(u)){ const c=foeCenter(u); const big=col==='#ffd040'||/!/.test(String(txt)); B.fx.push({kind:'num',x:c.x+(Math.random()-0.5)*16,y:(u.top!=null?u.top+20:c.y),txt:String(txt),col:col||'#fff',t:0,big,life,sub}); return; }
+  const card=document.querySelector(`.bcard[data-id="${u.id}"]`); if(!card) return; const bt=$('battle').getBoundingClientRect(), r=card.getBoundingClientRect();
+  const n=document.createElement('div'); n.className='pnum'; n.style.color=col||'#fff'; n.style.left=(r.left-bt.left+r.width/2)+'px'; n.style.top=(r.top-bt.top+4)+'px'; n.style.animationDuration=(life/44)+'s';
+  if(sub){ const s=document.createElement('small'); s.className='pby'; s.textContent=sub+' ▸'; n.appendChild(s); } n.appendChild(document.createTextNode(txt)); fxLayer().appendChild(n); setTimeout(()=>n.remove(),life/44*1000+50);
+  card.classList.remove('hurt'); void card.offsetWidth; if(col==='#f66'||col==='#fff'||col==='#ffd040'){ card.classList.add('hurt'); B.shake=Math.max(B.shake||0,5); } }
+function bFx(x){ x.save(); for(const fx of B.fx){ fx.t++;
+    if(fx.kind==='num'){ const k=fx.t, life=fx.life||44; const pop=k<6?1+(6-k)*0.12:1; const yy=fx.y-Math.min(k,18)*1.6; x.globalAlpha=k>life-10?Math.max(0,(life-k)/10):1; x.textAlign='center'; x.lineJoin='round';
+      if(fx.sub){ x.font='bold 15px Pixelify, monospace'; x.lineWidth=4; x.strokeStyle='#000'; x.strokeText(fx.sub+' ▸',fx.x,yy-28); x.fillStyle='#ffe9a0'; x.fillText(fx.sub+' ▸',fx.x,yy-28); }
+      x.font=`bold ${Math.round((fx.big?30:24)*pop)}px Pixelify, monospace`; x.lineWidth=5; x.strokeStyle='#000'; x.strokeText(fx.txt,fx.x,yy); x.fillStyle=fx.col; x.fillText(fx.txt,fx.x,yy); x.globalAlpha=1; }
+    else if(fx.kind==='slash'){ const k=fx.t/10; x.globalAlpha=Math.max(0,1-k); x.strokeStyle='#fff'; x.shadowColor='#8cf'; x.shadowBlur=10; for(let i=0;i<3;i++){ x.lineWidth=4-i; x.beginPath(); const o=(i-1)*10; x.moveTo(fx.x-34+o+k*10,fx.y-40); x.quadraticCurveTo(fx.x+o,fx.y-6,fx.x+30+o-k*10,fx.y+30); x.stroke(); } x.shadowBlur=0; x.globalAlpha=1; }
+    else if(fx.kind==='part'){ for(const p of fx.ps){ p.x+=p.vx; p.y+=p.vy; p.vy+=p.g; p.vx*=0.96; } x.globalCompositeOperation='lighter'; const a=Math.max(0,1-fx.t/fx.life); for(const p of fx.ps){ x.globalAlpha=a*p.a; x.fillStyle=p.c; x.beginPath(); x.arc(p.x,p.y,p.r*(fx.grow?1+fx.t/12:1),0,Math.PI*2); x.fill(); } x.globalCompositeOperation='source-over'; x.globalAlpha=1; }
+    else if(fx.kind==='bolt'){ x.globalAlpha=fx.t%2?1:0.6; x.strokeStyle='#fff8a0'; x.shadowColor='#ff0'; x.shadowBlur=14; x.lineWidth=4; x.beginPath(); let yy=0, xx=fx.x+((fx.t*7)%11-5); x.moveTo(xx,yy); while(yy<fx.y){ yy+=18; xx=fx.x+(Math.random()-0.5)*34; x.lineTo(xx,yy); } x.stroke(); x.shadowBlur=0; x.globalAlpha=1; }
+    else if(fx.kind==='pillar'){ const a=Math.max(0,1-fx.t/18); const g=x.createLinearGradient(fx.x-30,0,fx.x+30,0); g.addColorStop(0,'rgba(255,250,200,0)'); g.addColorStop(0.5,`rgba(255,250,220,${a})`); g.addColorStop(1,'rgba(255,250,200,0)'); x.fillStyle=g; x.fillRect(fx.x-30,0,60,fx.y+30); }
+    else if(fx.kind==='ring'){ const a=Math.max(0,1-fx.t/16); x.globalAlpha=a; x.strokeStyle=fx.col; x.lineWidth=5*a+1; x.beginPath(); x.ellipse(fx.x,fx.y,10+fx.t*5,(10+fx.t*5)*0.45,0,0,Math.PI*2); x.stroke(); x.globalAlpha=1; } }
+  x.restore(); B.fx=B.fx.filter(f=>f.t<(f.kind==='num'?(f.life||44):f.life||20)); }
+// water bursts
+{ const fb0=fxBurst; fxBurst=function(u,el){ if(el==='water'&&isFoe(u)){ const c=foeCenter(u); fxParts(c.x,c.y,['#4aa8ff','#9ad8ff','#ffffff'],30,{sp:5,g:0.25,r:4,life:22}); B.fx.push({kind:'ring',x:c.x,y:c.y+u.sz*0.3,col:'#6ac0ff',t:0,life:16}); return; } fb0(u,el); }; }
+// --- statuses: a second Chill freezes ---
+{ const ap0=applyStatus; applyStatus=function(t,s,x,turns){ const st=uSt(t); if(s==='chill'&&st.chill&&!(isFoe(t)&&t.boss)&&!immune(t,'freeze')){ delete st.chill; st.freeze=Math.max(st.freeze||0,1); fxNum(t,'❄','#8cf'); bLog(`❄ ${t.name} freezes solid! A physical hit will shatter it.`); return; }
+  if(s==='freeze'&&isFoe(t)&&t.boss) turns=1; return ap0(t,s,x,turns); }; }
+{ const er0=endOfRound; endOfRound=function(){ er0(); if(!B) return; for(const u of [...partyChars(),...B.foes]) if(u._bar>0&&!uSt(u).barrier) u._bar=0; }; }
+// --- new ability effects, Volt chains and second statuses ---
+async function doAbility(u,ab,t){ B.curAb=ab; try{
+  if(ab.e==='barrier'){ const tg=t&&uAlive(t)?t:u; const amt=Math.round(healPower(u)*ab.p); tg._bar=Math.max(tg._bar||0,amt); uSt(tg).barrier=3; fxNum(tg,'💠'+amt,'#8cf'); bLog(`💠 ${tg.name} is shielded (absorbs ${amt}).`); sfx('heal'); return; }
+  if(ab.e==='miracle'){ for(const c of partyChars()){ if(c.hp<=0){ c.hp=Math.max(1,Math.round(maxHP(c)*0.4)); c._st={}; fxNum(c,'+'+c.hp,'#6f6'); bLog(`✨ ${c.name} rises again!`); } else healUnit(c,Math.round(maxHP(c)*0.25)); } sfx('heal'); bRenderParty(); return; }
+  if(ab.e==='sgrav'){ for(const f of liveFoes()){ if(immune(f,'gravity')){ bLog(`${f.name} is unaffected.`); continue; } const d=Math.max(1,Math.floor(f.hp*(f.boss?0.08:ab.p))); dmgUnit(f,d,'#d8f'); fxBurst(f,'dark'); await wait(90); } for(const f of liveFoes()) await magHit(u,f,0.55,'dark'); return; }
+  await doAbility0(u,ab,t); if(!B) return;
+  if(ab.chain&&t&&ab.t==='enemy'){ const o=liveFoes().filter(f=>f!==t); if(o.length){ const n=pick(o); bLog(`⚡ It jumps to ${n.name}!`); await wait(160); if(ab.e==='mag') await magHit(u,n,ab.p*ab.chain,ab.el); else await physHit(u,n,{p:ab.p*ab.chain,el:ab.el||weaponEl(u),ranged:true}); } }
+  if(ab.st2){ const self=ab.t==='self'||ab.t==='allies'||ab.t==='ally'; const tg=ab.t==='enemies'?liveFoes():ab.t==='self'?[u]:ab.t==='allies'?liveParty():[t].filter(x=>x&&uAlive(x)); for(const x of tg){ if(self) applyStatus(x,ab.st2[0],1,ab.st2[2]); else tryStatus(x,ab.st2); } }
+ } finally { if(B) B.curAb=null; } }
+// --- smarter monsters ---
+function isHealer(c){ return battleAbilities(c).some(a=>AB[a]&&(AB[a].e==='heal'||AB[a].e==='revive')&&AB[a].k==='spell'); }
+function pickPartyTarget(A){ const alive=liveParty(); if(!alive.length) return null; const taunt=alive.filter(c=>uSt(c).taunt); if(taunt.length&&chance(0.85)) return pick(taunt); const ai=diffCfg().ai;
+  const w=alive.map(c=>{ let v=c.row==='back'?1:3; if(ai>=1){ const k=c.hp/maxHP(c); if(k<0.4) v*=diffCfg().focus||1.4; if(isHealer(c)) v*=1.3; if(A&&A.el&&cElRes(c,A.el)>1) v*=1.6; if(A&&A.el&&cElRes(c,A.el)<1) v*=0.5; if(uSt(c).defend) v*=0.7; } return v; });
+  let r=Math.random()*w.reduce((a,b)=>a+b,0); for(let i=0;i<alive.length;i++){ r-=w[i]; if(r<=0) return alive[i]; } return alive[0]; }
+async function bossTurn(f){ const pv=BOSSV3[f.id]; if(!pv) return false; f._ph=f._ph||0;
+  while(f._ph<pv.phases.length&&f.hp/f.maxhp<=pv.phases[f._ph].at){ const ph=pv.phases[f._ph++]; bLog(`⚠ ${ph.msg}`); sfx('boss'); B.shake=9; if(ph.buf) applyMods(f,ph.buf,99); if(ph.st) uSt(f)[ph.st]=99;
+    if(ph.summon&&liveFoes().length<4){ const nf=mkFoe(ph.summon); B.foes.push(nf); bLayout(); bLog(`${nf.name} rises!`); } if(ph.heal) healUnit(f,Math.round(f.maxhp*ph.heal)); await wait(450); }
+  if(f._charging){ const A=EACT[f._charging]; delete f._charging; delete f.st.charge; f._lastBig=B.round; bLog(`💥 <b>${f.name}</b> unleashes <b>${A.name}</b>!`); sfx('emagic'); B.shake=12;
+    const el=A.elFromShift?pick(['fire','ice','volt','holy','dark'].filter(e=>e!==f.shiftEl)):A.el;
+    for(const t of liveParty()){ if(A.e==='phys') await physHit(f,t,{p:A.p}); else await magHit(f,t,A.p,el); if(A.st&&uAlive(t)) tryStatus(t,A.st); await wait(80); } return true; }
+  const gap=f._ph>=1?3:4; if(B.round>=2&&B.round-(f._lastBig||0)>=gap){ f._charging=pv.big; f.st.charge=99; bLog(`⚠ <b>${f.name}</b> gathers power — <b>${EACT[pv.big].name}</b> hits everyone next turn! 🛡 Defend to soften it.`); sfx('boss'); fxNum(f,'⚠','#ffd040'); if(diffCfg().ai<2) return true; }
+  return false; }
+async function enemyAct(f){ if(f.E.shift&&B.round%3===0&&!f._shifted){ f._shifted=B.round; }
+  if(f.boss&&await bossTurn(f)) return; if(!B||!uAlive(f)) return;
+  const ai=diffCfg().ai; let acts=f.E.acts.slice(); const foes=liveFoes(); const party=liveParty();
+  acts=acts.filter(([a])=>{ if(a==='heal_ally') return foes.some(o=>o.hp<o.maxhp*0.6); if(a==='summon_clerk') return foes.length<3; if(a==='silence') return party.some(c=>!uSt(c).silence&&battleAbilities(c).some(x=>AB[x].k==='spell')); return true; });
+  if(uSt(f).silence) acts=acts.filter(([a])=>{ const A=EACT[a]; return !A||A.e!=='mag'&&A.e!=='heal'&&A.e!=='status'; });
+  if(ai>=1) acts=acts.map(([a,w])=>{ const A=EACT[a]; if(!A) return [a,w]; let v=w;
+    if(a==='heal_ally'&&foes.some(o=>o.hp<o.maxhp*0.35)) v*=3;
+    if(A.e==='buff'&&foes.every(o=>uMods(o).def)) v=0;
+    if(A.e==='status'&&!party.some(c=>!uSt(c)[A.st[0]]&&!immune(c,A.st[0]))) v=0;
+    if(A.t==='all'&&party.filter(c=>c.hp<maxHP(c)*0.5).length>=2) v*=1.6;
+    if(f.hp/f.maxhp<0.35&&(A.p||0)>=1.15) v*=2;
+    if(A.el&&party.some(c=>cElRes(c,A.el)>1)) v*=1.5;
+    return [a,v]; }).filter(([,w])=>w>0);
+  if(!acts.length) acts=[['attack',1]]; let tot=acts.reduce((s,a)=>s+a[1],0), r=Math.random()*tot, act='attack'; for(const [a,w] of acts){ r-=w; if(r<=0){ act=a; break; } }
+  const A=EACT[act]; if(!A){ return; }
+  if(A.e==='shift'){ const els=['fire','ice','volt','holy','dark'].filter(e=>e!==f.shiftEl); f.shiftEl=pick(els); bLog(`🔷 ${f.name} refracts — its light turns ${ELEMS[f.shiftEl]}.`); sfx('magic'); return; }
+  if(A.t==='summon'){ const nf=mkFoe(A.summon); B.foes.push(nf); bLayout(); bLog(`${f.name} uses ${A.name}: a ${nf.name} rises!`); sfx('magic'); return; }
+  if(A.e==='heal'){ const tg=foes.sort((a,b)=>a.hp/a.maxhp-b.hp/b.maxhp)[0]; const amt=Math.round(uMag(f)*A.p*1.6); bLog(`${f.name} uses ${A.name} on ${tg.name}.`); healUnit(tg,amt); sfx('heal'); return; }
+  if(A.e==='buff'){ for(const o of foes) applyMods(o,A.buf,A.dur); bLog(`${f.name} uses ${A.name}. Monsters harden their guard.`); return; }
+  const el=A.elFromShift?pick(['fire','ice','volt','holy','dark'].filter(e=>e!==f.shiftEl)):A.el;
+  let targets; if(A.t==='all') targets=party; else if(A.e==='status'&&ai>=1){ const c=party.filter(c=>!uSt(c)[A.st[0]]&&!immune(c,A.st[0])); targets=[c.length?pickFrom(c,A):pickPartyTarget(A)]; } else targets=[pickPartyTarget(A)]; targets=targets.filter(Boolean);
+  bLog(`${f.name}: ${A.name==='Attack'?'attacks'+(targets.length===1?' '+targets[0].name:''):A.name+(A.t!=='all'&&targets.length===1?' → '+targets[0].name:'')}`); if(A.e==='mag') sfx('emagic');
+  for(const t of targets){ if(!uAlive(t)) continue; if(A.e==='phys') await physHit(f,t,{p:A.p}); else if(A.e==='mag') await magHit(f,t,A.p,el); if(A.st&&uAlive(t)) tryStatus(t,A.st); }
+  if(f.E.shift&&B.round%3===0&&chance(0.5)){ f.shiftEl=pick(['fire','ice','volt','holy','dark'].filter(e=>e!==f.shiftEl)); bLog(`🔷 ${f.name} shimmers — now ${ELEMS[f.shiftEl]}.`); } }
+function pickFrom(list,A){ const tgt=list.length===1?list[0]:list[Math.floor(Math.random()*list.length)]; return tgt; }
+// --- after a win: bestiary kills, weapon growth, boss skill points, boss spellbooks ---
+{ const ko0=onKO; onKO=function(t){ ko0(t); if(!B||!isFoe(t)||t._kc) return; t._kc=1; const c=B.acting; if(!c||isFoe(c)||!c.eq) return; const w=c.eq.weapon; if(!w||!ITEMS[w]) return; c.wk=c.wk||{}; const b=wLv(c,w); c.wk[w]=(c.wk[w]||0)+1; const a=wLv(c,w);
+  if(a>b){ (B.v3lines=B.v3lines||[]).push(`⚔ ${escapeHtml(c.name)}'s <b>${ITEMS[w].n}</b> grows to ★${a} (+${2*a} power).`); } }; }
+function v3OnVictory(foes){ if(!G) return; G.kills=G.kills||{}; for(const f of foes) G.kills[f.id]=(G.kills[f.id]||0)+1; B.v3lines=B.v3lines||[];
+  if(B.opts.boss&&!B.opts.arena&&foes.some(f=>f.boss)){ G.bossPts=(G.bossPts||0)+1; B.v3lines.push('🌟 Boss defeated: <b>+1 skill point</b> for everyone. The Arena purses recover.'); if(G.arena) G.arena.wins={};
+    const bk={scholar:'book_drowned',warden:'book_prism'}; for(const f of foes){ const id=bk[f.id]; if(id&&!G.flags['bk_'+id]){ G.flags['bk_'+id]=1; invAdd(id); B.v3lines.push(`📖 Found a spellbook: <b>${ITEMS[id].n}</b> (${ITEMS[id].slots} spell pages). Equip it in 👥 Party.`); } } } }
+
+// ---- 23_v03_ui.js ----
+// =================== v0.3.0 screens: character sheet, skill tree, spellbook, loadouts, temple, inn, arena, bestiary, settings ===================
+Object.assign(ITEMS,{ gladiator_band:{n:'Gladiator\'s Band',s:'acc',str:3,agi:2,crit:0.05,unique:1,note:'Arena Silver prize.'} });
+const PORTRAIT_CHOICES=['pt_hero1','pt_hero2','pt_hero3','pt_hero4','pt_hero5','pt_hero6','pt_nell','pt_odo','pt_marta','pt_ilun','pt_harrow','pt_merchant'];
+{ const pk0=portraitKey; portraitKey=function(who){ const c=G&&G.chars&&G.chars[who]; if(c&&c.portrait&&IMG[c.portrait]) return c.portrait; return pk0(who); }; }
+function charRow(c,i,active){ const pend=pendingChoice(c); const C=cls(c); const tp=treePts(c); const tpOk=tp>0&&c.lv>=4;
+  return `<div class="card crow" data-c="${c.id}">${portraitHtml(c.id,'sm')}<div class="cinfo"><b>${escapeHtml(c.name)}</b> <span class="dim">Lv ${c.lv} ${C.icon} ${C.name}${c.path?' · '+pathOf(c).name:''}${c.disc?' · '+DISCIPLINES[c.disc].name:''}</span>
+   ${(pend||c.pts||tpOk)?`<span class="dot">!</span>`:''}<div class="hpmp"><span>HP ${c.hp}/${maxHP(c)}</span>${bar(c.hp,maxHP(c),'hp')}<span>MP ${c.mp}/${maxMP(c)}</span>${bar(c.mp,maxMP(c),'mp')}</div>
+   ${pend?`<div class="good">Choose a discipline!</div>`:''}${c.pts?`<div class="good">${c.pts} stat points to spend</div>`:''}${tpOk?`<div class="good">🌳 ${tp} skill point${tp>1?'s':''} to spend</div>`:''}</div>
+   ${active?`<div class="ccol"><button class="btn small" data-row="${c.id}">${c.row==='front'?'Front row':'Back row'}</button>${i>0?`<button class="btn small" data-up="${i}">▲ Move up</button>`:''}</div>`:''}</div>`; }
+function abLine(c,a,book){ const A=AB[a]; if(!A) return ''; const inBook=A.k==='spell'?(book.includes(a)?' <span class="good tiny">📖 in book</span>':' <span class="bad tiny">not in book</span>'):'';
+  return `<div class="ab"><b>${A.name}</b> <span class="cost">${A.hpCost?Math.round(A.hpCost*100)+'% HP':A.mp+' MP'}</span> <span class="tag">${A.k}</span>${inBook}<br><span class="dim">${A.el?ELEMS[A.el]+' · ':''}${A.desc}</span></div>`; }
+function rowEffectsHtml(c){ return c.row==='front'?'<b>Front row</b>: melee hits deal <span class="good">+10%</span>; monsters aim at you 3× as often as the back row.':'<b>Back row</b>: take <span class="good">35% less</span> physical damage and get targeted less, but melee hits deal <span class="bad">40% less</span> (bows, guns, spells and ranged skills are unaffected).'; }
+function openChar(id,after){ const c=G.chars[id]; const p=panel(escapeHtml(c.name),'',{onBack:after}); const render=()=>{ const C=cls(c); const pend=pendingChoice(c); const book=syncBook(c,true); const tp=treePts(c);
+  const statRow=s=>`<div class="strow"><span class="sname" title="${STAT_TIP[s]}">${STAT_NAME[s]}</span><b>${stat(c,s)}</b>${c.alloc[s]?`<span class="dim">(+${c.alloc[s]})</span>`:''}${c.pts?`<button class="btn small plus" data-plus="${s}">＋</button>`:''}<span class="dim tiny">${STAT_TIP[s]}</span></div>`;
+  const slot=s=>{ const it=c.eq[s]&&ITEMS[c.eq[s]]; const g=s==='weapon'&&it?wLv(c,c.eq[s]):0; const k=s==='weapon'&&it?((c.wk&&c.wk[c.eq[s]])||0):0;
+    return `<button class="btn lrow" data-slot="${s}"><span class="dim">${SLOT_NAME[s]}</span> <b>${it?it.n:(s==='book'?'Pocket notes (4 pages)':'— empty —')}</b>${s==='weapon'&&it?` <span class="gold">${'★'.repeat(g)}${'☆'.repeat(WGROW_MAX-g)}</span>`:''}<br><span class="dim">${it?itemSummary(c.eq[s]):s==='book'?'Equip a bigger spellbook for more spell pages':'Tap to equip'}${s==='weapon'&&it&&g<WGROW_MAX?` · ${k}/${(g+1)*WGROW_KILLS} kills to ★${g+1}`:''}</span></button>`; };
+  const ab=abilities(c).map(a=>abLine(c,a,book)).join(''); const nxt=nextAbilities(c).map(([l,a])=>`<div class="ab dim">Lv ${l}: <b>${AB[a].name}</b> — ${AB[a].desc}</div>`).join('');
+  const isComp=id!=='hero'; const bg=c.bg&&BACKGROUNDS[c.bg];
+  p.refresh(`${C.icon} ${escapeHtml(c.name)}`,`<div class="charhead"><button class="btn portbtn" id="ch-port" title="Change portrait">${portraitHtml(c.id,'lg')}<small>✎ portrait</small></button><div><b class="big">${escapeHtml(c.name)}</b><br>Lv ${c.lv} ${C.name} <span class="dim">— ${C.role}</span><br>
+    ${c.path?`Main branch: <b>${pathOf(c).name}</b>`:`<span class="dim">No skill branch yet</span>`}${c.disc?` · <b>${DISCIPLINES[c.disc].name}</b>`:c.lv>=PATH_LV?` <span class="dim">· discipline at Lv ${DISC_LV}</span>`:''}${typeof tierTitle==='function'?['promo','mast','leg'].map(t=>tierTitle(c,t)).filter(Boolean).map(x=>` · <b class="gold">${x}</b>`).join(''):''}
+    <div class="hpmp"><span>HP ${c.hp}/${maxHP(c)}</span>${bar(c.hp,maxHP(c),'hp')}<span>MP ${c.mp}/${maxMP(c)}</span>${bar(c.mp,maxMP(c),'mp')}<span>XP ${c.xp}/${xpNeed(c.lv)}</span>${bar(c.xp,xpNeed(c.lv),'xp')}</div></div></div>
+    ${COMPANIONS[c.id]?`<p class="dim">${escapeHtml(COMPANIONS[c.id].persona)}</p>`:''}${C.passive?`<p class="good">Passive: ${C.passive}</p>`:''}
+    <div class="tgrid"><button class="btn big tb ${tp&&c.lv>=4?'primary':''}" id="ch-tree">🌳 Skill tree<small>${tp?tp+' point'+(tp>1?'s':'')+' to spend':'All points spent'}</small></button>
+     <button class="btn big tb" id="ch-book">📖 Spellbook<small>${book.length}/${bookCap(c)} pages · ${knownSpells(c).length} known</small></button>
+     <button class="btn big tb" id="ch-load">🎒 Loadouts<small>2 saved setups</small></button>
+     ${isComp?`<button class="btn big tb" id="ch-bg">🧭 Background<small>${bg?bg.name+': '+bg.desc:'Not chosen — pick one'}</small></button>`:''}</div>
+    ${pend?`<button class="btn big primary wide" id="ch-choose">⭐ Choose a discipline now</button>`:''}
+    <h3>Stats ${c.pts?`<span class="good">${c.pts} points to spend</span> <button class="btn small" id="ch-auto">Auto-spend</button>`:''}</h3>${STATS.map(statRow).join('')}
+    <div class="derived"><span>ATK <b>${cAtk(c)}</b></span><span>MAG <b>${cMag(c)}</b></span><span>DEF <b>${cDef(c)}</b></span><span>RES <b>${cRes(c)}</b></span><span>SPD <b>${cSpd(c)}</b></span><span>Crit <b>${Math.round(cCrit(c)*100)}%</b></span><span>Weight <b class="${weight(c)>2?'bad':''}">${weight(c)}</b></span></div>
+    <p class="dim tiny">Every point of armor weight costs 1 speed. Heavy armor also cuts spell power by 15%.</p>
+    <div class="card"><p>${rowEffectsHtml(c)}</p><button class="btn" id="ch-row">Switch to ${c.row==='front'?'back':'front'} row</button></div>
+    <h3>Equipment</h3>${['weapon','armor','shield','acc','book'].map(slot).join('')}<p class="dim tiny">Can use: ${C.wpn.join(', ')} · ${C.arm.join('/')} armor${pathOf(c)&&pathOf(c).arm?'/'+pathOf(c).arm.join('/'):''}${C.shield?' · shields':''}. Weapons grow a ★ every ${WGROW_KILLS} kills (up to ★${WGROW_MAX}, +2 power each).</p>
+    <h3>Skills & spells</h3>${ab||'<p class="dim">None yet.</p>'}${nxt?`<h3>Coming up</h3>${nxt}`:''}
+    <div class="card ${c.disc?'chosen':''}"><b>Discipline (Lv ${DISC_LV})</b>: ${c.disc?`<span class="good">${DISCIPLINES[c.disc].name}</span> — ${DISCIPLINES[c.disc].desc}`:Object.values(DISCIPLINES).map(d=>d.name).join(' / ')+' — pick one'}</div>`);
+  const b=p.body(); b.querySelectorAll('[data-plus]').forEach(x=>x.onclick=()=>{ if(c.pts<=0) return; const ohp=maxHP(c),omp=maxMP(c); c.alloc[x.dataset.plus]=(c.alloc[x.dataset.plus]||0)+1; c.pts--; c.hp+=maxHP(c)-ohp; c.mp+=maxMP(c)-omp; sfx('select'); render(); });
+  const au=b.querySelector('#ch-auto'); if(au) au.onclick=()=>{ autoAllocate(c); sfx('ok'); render(); };
+  const ch=b.querySelector('#ch-choose'); if(ch) ch.onclick=async()=>{ await choosePrompt(c); render(); };
+  b.querySelector('#ch-row').onclick=()=>{ c.row=c.row==='front'?'back':'front'; sfx('select'); render(); };
+  b.querySelector('#ch-tree').onclick=()=>openTree(c,render); b.querySelector('#ch-book').onclick=()=>openSpellbook(c,render); b.querySelector('#ch-load').onclick=()=>openLoadouts(c,render);
+  b.querySelector('#ch-port').onclick=()=>openPortraits(c,render); const bgb=b.querySelector('#ch-bg'); if(bgb) bgb.onclick=()=>openBackground(c,render);
+  b.querySelectorAll('[data-slot]').forEach(x=>x.onclick=()=>openEquipSlot(c,x.dataset.slot,render)); refreshHUD(); };
+  render(); }
+// ---- 🌳 skill tree ----
+function nodeLabel(n){ if(n.kind==='ab'){ const A=AB[n.ab]; return `${n.cap?'👑 ':''}<b>${A.name}</b> <span class="tag">${A.k}</span>${n.cap?' <span class="tag">capstone</span>':''}<br><span class="dim">${A.desc}</span>`; } return `<b>${n.name}</b> <span class="tag">passive</span><br><span class="dim">${n.desc} per rank</span>`; }
+function openTree(c,after){ const p=panel('🌳 '+escapeHtml(c.name)+' — skill tree','',{onBack:after}); const render=()=>{ const T=treeOf(c.cls); const tp=treePts(c); const ct=capTaken(c);
+  p.refresh(null,`<p><b class="good">${tp}</b> point${tp===1?'':'s'} to spend · earned ${treeEarned(c)} (1 per level after the first, +1 per story boss for everyone).</p>
+   <p class="dim tiny">Skills unlock at Lv 4, 7 and 12. Each branch's 👑 capstone needs 4 points in that branch, and <b>taking one capstone locks the other two</b>. The branch with the most points sets your stat growth. Points come back only at a temple (one free reset each).</p>
+   ${T.map(br=>{ const spent=branchSpent(c,br.key); const main=c.path===br.key; const gr=Object.entries(br.gr||{}).map(([s,v])=>`<span class="${v>0?'good':'bad'}">${s.toUpperCase()} ${v>0?'+':''}${v}/lv</span>`).join(' ');
+     return `<div class="card tree ${main?'chosen':''} ${ct&&ct!==br.key?'locked':''}"><h3>${br.name} <span class="dim">${spent} pts${main?' · main branch':''}</span></h3><p class="dim">${br.desc}<br>Main-branch growth: ${gr}${br.hpL?` <span class="${br.hpL>0?'good':'bad'}">HP ${br.hpL>0?'+':''}${br.hpL}/lv</span>`:''}${br.arm?' <span class="good">+heavy armor</span>':''}</p>
+      ${br.nodes.map(n=>{ const r=treeRank(c,n.id); const why=treeWhyNot(c,n); const own=r>=n.ranks;
+        return `<button class="btn lrow tnode ${own?'own':''}" data-n="${n.id}" ${why?'disabled':''}><span class="cost">${own?'✔':why?'Lv '+n.lv:n.cost+' pt'}</span>${n.ranks>1?` <span class="tag">${r}/${n.ranks}</span>`:''} ${nodeLabel(n)}${why&&!own?`<br><span class="bad tiny">${why}</span>`:''}</button>`; }).join('')}</div>`; }).join('')}`);
+  p.querySelectorAll('[data-n]').forEach(b=>b.onclick=async()=>{ const n=treeNode(c,b.dataset.n); const nm=n.kind==='ab'?AB[n.ab].name:n.name;
+    const v=await ask(`<p>Learn <b>${nm}</b> for ${n.cost} point${n.cost>1?'s':''}?</p>${n.cap?'<p class="bad">This capstone locks the other two branches\' capstones.</p>':''}<p class="dim">You can get points back at a temple.</p>`,[{label:'Learn',value:1,cls:'primary'},{label:'Cancel',value:0}]);
+    if(v&&treeBuy(c,n.id)){ sfx('levelup'); toast(`${escapeHtml(c.name)} learned <b>${nm}</b>.`); autosaveSoon(); } render(); }); };
+  render(); }
+// ---- 📖 spellbook ----
+function openSpellbook(c,after){ const p=panel('📖 '+escapeHtml(c.name)+' — spellbook','',{onBack:after}); const render=()=>{ const book=syncBook(c,true); const cap=bookCap(c); const known=knownSpells(c); const edit=canEditBook(); const out=known.filter(a=>!book.includes(a));
+  const row=(a,inb)=>{ const A=AB[a]; return `<div class="card crow sbk"><div class="cinfo"><b>${A.name}</b> <span class="cost">${A.mp} MP</span>${A.el?' '+ELEMS[A.el]:''}<br><span class="dim">${A.desc}</span></div>${edit?(inb?`<button class="btn small" data-rm="${a}">Remove</button>`:`<button class="btn small ${book.length<cap?'primary':''}" data-add="${a}" ${book.length<cap?'':'disabled'}>Write in</button>`):''}</div>`; };
+  p.refresh(null,`<p>Pages used: <b>${book.length}/${cap}</b> · Book: <b>${c.eq.book?ITEMS[c.eq.book].n:'Pocket notes'}</b></p>
+   <p class="dim tiny">Only spells written in the book can be cast in battle. Skills never need pages. Bigger books come from shops in Vessa, Mirelow and Qadir, from bosses, and from Arena trophies (up to 9 pages).</p>
+   ${edit?'<p class="good">You can rewrite the book here. <button class="btn small" id="sb-auto">✨ Best picks</button></p>':'<p class="bad">You can only rewrite spellbooks in a town, at a dungeon spring, or at a shrine.</p>'}
+   <h3>In the book</h3>${book.length?book.map(a=>row(a,1)).join(''):'<p class="dim">Empty.</p>'}
+   <h3>Known but not written</h3>${out.length?out.map(a=>row(a,0)).join(''):'<p class="dim">None — every known spell is in the book.</p>'}
+   ${known.length?'':'<p class="dim">This hero knows no spells yet.</p>'}`);
+  const sa=p.querySelector('#sb-auto'); if(sa) sa.onclick=()=>{ if(!canEditBook()) return; autoBook(c); sfx('ok'); autosaveSoon(); render(); };
+  p.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{ if(!canEditBook()) return; c.book=c.book.filter(a=>a!==b.dataset.rm); sfx('back'); render(); });
+  p.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{ if(!canEditBook()||c.book.length>=bookCap(c)) return; c.book.push(b.dataset.add); sfx('ok'); autosaveSoon(); render(); }); };
+  render(); }
+function openBooksAll(after){ const body=()=>`<p class="dim">Choose whose spellbook to rewrite.</p>${rosterChars().map(c=>`<button class="btn lrow" data-b="${c.id}">${portraitHtml(c.id,'xs')} <b>${escapeHtml(c.name)}</b> <span class="cost">📖 ${syncBook(c,true).length}/${bookCap(c)}</span><br><span class="dim">${knownSpells(c).length} spells known</span></button>`).join('')}`;
+  const p=panel('📖 Spellbooks',body(),{onBack:after}); const bind=()=>p.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>openSpellbook(G.chars[b.dataset.b],()=>{ p.refresh(null,body()); bind(); })); bind(); }
+// ---- 🎒 loadouts ----
+function loadoutSummary(L){ if(!L) return '<span class="dim">Empty</span>'; const g=['weapon','armor','shield','acc','book'].map(s=>L.eq[s]&&ITEMS[L.eq[s]]?ITEMS[L.eq[s]].n:null).filter(Boolean).join(', ')||'no gear'; return `${g}<br><span class="dim">${L.row==='back'?'Back':'Front'} row · spells: ${(L.book||[]).map(a=>AB[a]?AB[a].name:'?').join(', ')||'none'}</span>`; }
+function wearLoadout(c,L){ const miss=[]; for(const s of ['weapon','armor','shield','acc','book']){ const want=L.eq[s]||null; if(c.eq[s]===want) continue; if(!want){ unequip(c,s); continue; } if(invHas(want)&&canEquip(c,want)) equip(c,want); else miss.push(ITEMS[want]?ITEMS[want].n:want); }
+  c.row=L.row||c.row; let bookNote=''; if(canEditBook()){ const known=knownSpells(c); c.book=(L.book||[]).filter(a=>known.includes(a)).slice(0,bookCap(c)); } else bookNote=' Spells stay as they are until you reach a town, spring or shrine.'; syncBook(c,true); clampHPMP(c);
+  toast((miss.length?`Missing: ${miss.join(', ')}.`:'Loadout equipped.')+bookNote); }
+function openLoadouts(c,after){ c.loadouts=Array.isArray(c.loadouts)?c.loadouts:[null,null]; const p=panel('🎒 '+escapeHtml(c.name)+' — loadouts','',{onBack:after}); const render=()=>{
+  p.refresh(null,`<p class="dim">Save two complete setups (gear, row and spellbook) and switch between them, for example "boss" and "exploring".</p>${[0,1].map(i=>`<div class="card"><h3>Loadout ${'AB'[i]}</h3><p>${loadoutSummary(c.loadouts[i])}</p><div class="row"><button class="btn" data-sv="${i}">💾 Save current here</button><button class="btn primary" data-wr="${i}" ${c.loadouts[i]?'':'disabled'}>Wear ${'AB'[i]}</button></div></div>`).join('')}`);
+  p.querySelectorAll('[data-sv]').forEach(b=>b.onclick=()=>{ c.loadouts[+b.dataset.sv]={eq:{...c.eq},row:c.row,book:(c.book||[]).slice()}; sfx('ok'); toast('Loadout saved.'); render(); });
+  p.querySelectorAll('[data-wr]').forEach(b=>b.onclick=()=>{ const L=c.loadouts[+b.dataset.wr]; if(L){ wearLoadout(c,L); sfx('ok'); refreshHUD(); render(); } }); };
+  render(); }
+// ---- portraits and backgrounds ----
+function openPortraits(c,after){ const cur=c.portrait||null; const opts=[null,...PORTRAIT_CHOICES.filter(k=>IMG[k])];
+  const p=panel('✎ Portrait — '+escapeHtml(c.name),`<p class="dim">Pick how ${escapeHtml(c.name)} looks in menus and battle.</p><div class="pgrid">${opts.map(k=>`<button class="btn pchoice ${cur===k?'on':''}" data-k="${k||''}">${k?`<img class="port paint lg" src="assets/${k}.webp" alt="">`:(()=>{ const sv=c.portrait; c.portrait=null; const h=portraitHtml(c.id,'lg'); c.portrait=sv; return h; })()}<small>${k?'':'Original'}</small></button>`).join('')}</div>`,{onBack:after});
+  p.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{ c.portrait=b.dataset.k||null; sfx('ok'); closePanel(p); refreshHUD(); after&&after(); }); }
+function openBackground(c,after,atTemple){ const free=!c.bg; const cost=atTemple?150:0; if(!free&&!atTemple){ say('<p>Backgrounds can be changed at a temple (Vessa or Qadir) for 150 gold.</p>'); return; }
+  const p=panel('🧭 Background — '+escapeHtml(c.name),`<p class="dim">A background is a small, permanent trade-off. ${free?'The first choice is free.':`Changing it costs <b>${cost}g</b>.`}</p>${Object.entries(BACKGROUNDS).map(([k,b])=>`<button class="btn lrow ${c.bg===k?'on':''}" data-bg="${k}" ${c.bg===k||(!free&&G.gold<cost)?'disabled':''}><b>${b.name}</b>${c.bg===k?' <span class="good">✔ current</span>':''}<br><span class="dim">${b.desc}</span></button>`).join('')}`,{onBack:after});
+  p.querySelectorAll('[data-bg]').forEach(b=>b.onclick=async()=>{ const k=b.dataset.bg; const v=await ask(`<p>${escapeHtml(c.name)} becomes a <b>${BACKGROUNDS[k].name}</b> (${BACKGROUNDS[k].desc})${free?'':` for ${cost} gold`}?</p>`,[{label:'Yes',value:1,cls:'primary'},{label:'Cancel',value:0}]); if(!v) return;
+    if(!free) G.gold-=cost; const ohp=maxHP(c),omp=maxMP(c); c.bg=k; c.hp+=Math.max(0,maxHP(c)-ohp); c.mp+=Math.max(0,maxMP(c)-omp); clampHPMP(c); sfx('ok'); refreshHUD(); closePanel(p); after&&after(); }); }
+// ---- ⛪ temple ----
+function respecCost(c){ return c.freeRespec?0:120*c.lv; }
+function openTemple(){ const body=()=>`${sceneImg('in_temple')}<p>"The stars allow a soul to walk back one step — for a price."</p>
+  ${rosterChars().map(c=>{ const costT=respecCost(c), costS=40*c.lv, costD=160*c.lv; const spent=STATS.reduce((a,s)=>a+(c.alloc[s]||0),0); const ts=treeSpent(c);
+    return `<div class="card">${portraitHtml(c.id,'xs')} <b>${escapeHtml(c.name)}</b> <span class="dim">Lv ${c.lv} ${cls(c).name}${c.path?' · '+pathOf(c).name:''}${c.disc?' · '+DISCIPLINES[c.disc].name:''}</span>
+     <div class="row"><button class="btn" data-t="${c.id}" ${!(ts||c.promo||c.mast||c.leg||Object.keys(c.boons||{}).length)||G.gold<costT?'disabled':''}>🌳 Reset skill tree — ${costT?fmt(costT)+'g':'<b class="good">FREE</b>'}</button><button class="btn" data-r="${c.id}" ${!spent||G.gold<costS?'disabled':''}>Return stat points — ${fmt(costS)}g</button>
+     <button class="btn" data-u="${c.id}" ${!c.disc||G.gold<costD?'disabled':''}>Unbind discipline — ${fmt(costD)}g</button>${c.id!=='hero'?`<button class="btn" data-g="${c.id}">🧭 Background${c.bg?' — 150g':''}</button>`:''}</div></div>`; }).join('')}
+  ${G.town==='vessa'&&!G.flags.donated?`<div class="card"><b>Offering box</b><p class="dim">Give 100 gold to the temple's soup kitchen.</p><button class="btn" id="tp-don" ${G.gold<100?'disabled':''}>Donate 100g</button></div>`:''}
+  <p class="dim">A skill-tree reset gives back every point so you can plan again. Each hero's first reset is free. Gold is not refunded.</p>`;
+  const p=panel('⛪ Temple of the Seven Stars',body()); const re=()=>{ p.refresh(null,body()); bind(); }; const bind=()=>{
+    p.querySelectorAll('[data-t]').forEach(b=>b.onclick=async()=>{ const c=G.chars[b.dataset.t]; const cost=respecCost(c); const v=await ask(`<p>Reset <b>${escapeHtml(c.name)}</b>'s skill tree${cost?` for ${fmt(cost)} gold`:' (free, one time)'}? All ${treeSpent(c)} points come back, and promotion, mastery, legendary class and boons can be chosen again.</p>`,[{label:'Reset',value:1,cls:'primary'},{label:'Cancel',value:0}]); if(!v) return;
+      if(cost) G.gold-=cost; else c.freeRespec=0; treeReset(c); c.respecs=(c.respecs||0)+1; sfx('magic'); toast(`${escapeHtml(c.name)} has ${treePts(c)} skill points to spend again.`); refreshHUD(); re(); });
+    p.querySelectorAll('[data-u]').forEach(b=>b.onclick=async()=>{ const c=G.chars[b.dataset.u]; const cost=160*c.lv; const v=await ask(`<p>Unbind <b>${escapeHtml(c.name)}</b> from <b>${DISCIPLINES[c.disc].name}</b> for ${fmt(cost)} gold?</p>`,[{label:'Unbind',value:1,cls:'primary'},{label:'Cancel',value:0}]); if(!v) return; G.gold-=cost; c.disc=null; c.respecs++; clampHPMP(c); syncBook(c,true); sfx('magic'); refreshHUD(); await levelPrompts(); re(); });
+    p.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{ const c=G.chars[b.dataset.r]; const cost=40*c.lv; G.gold-=cost; let n=0; for(const s of STATS){ n+=c.alloc[s]||0; c.alloc[s]=0; } c.pts+=n; clampHPMP(c); sfx('magic'); toast(`${escapeHtml(c.name)} has ${c.pts} points to spend again.`); refreshHUD(); re(); });
+    p.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>openBackground(G.chars[b.dataset.g],re,true));
+    const d=p.querySelector('#tp-don'); if(d) d.onclick=()=>{ G.gold-=100; G.flags.donated=1; G.honor++; sfx('heal'); toast('The priests bless you. <b>Honor +1</b>'); refreshHUD(); re(); }; }; bind(); }
+// ---- 🛏 inn (price grows with your level) ----
+function openInn(){ const T=TOWNS[G.town]; const fallen=rosterChars().filter(c=>c.hp<=0).length; const cost=innCost(T);
+  const p=panel(`🛏 ${T.name} Inn`,`${sceneImg('in_inn')}<p>"A warm bed and a hot meal, ${cost} gold for the whole company."${fallen?` <span class="good">Fallen friends are revived too.</span>`:''}</p>
+    <div class="col"><button class="btn big primary" id="inn-rest" ${G.gold<cost?'disabled':''}>Rest — ${cost}g (full HP/MP, saves)</button>
+    <button class="btn big" id="inn-book">📖 Rewrite spellbooks</button><button class="btn big" id="inn-swap">👥 Swap party members</button><button class="btn big" id="inn-save">💾 Save to a slot</button></div><p class="dim">You have ${fmt(G.gold)} gold. The price grows with your party's level. Resting also marks this inn as where you wake up if your party falls.</p>`);
+  p.querySelector('#inn-rest').onclick=()=>{ if(G.gold<cost) return; G.gold-=cost; restParty(true); G.lastInn=G.town; sfx('inn'); autosave('inn',{force:1}); toast('Rested. Everyone is fully healed. Game saved.'); closePanel(p); refreshHUD(); };
+  p.querySelector('#inn-book').onclick=()=>openBooksAll(); p.querySelector('#inn-swap').onclick=()=>openPartySwap(); p.querySelector('#inn-save').onclick=()=>openSaveMenu(); }
+// ---- 💰 selling: 35% of the price; unique treasures can't be sold ----
+function openSell(){ const body=()=>{ const ids=Object.keys(G.inv).filter(id=>ITEMS[id]&&ITEMS[id].s!=='key'); if(!ids.length) return '<p class="dim">Nothing to sell. Gear your party wears is not listed; unequip it first.</p>';
+    const ok=ids.filter(id=>!ITEMS[id].unique), un=ids.filter(id=>ITEMS[id].unique);
+    return `<p class="dim">Gold: <b class="gold">${fmt(G.gold)}</b>. Shops pay 35% of the price.</p>`+ok.map(id=>`<button class="btn lrow" data-s="${id}"><b>${ITEMS[id].n}</b> ×${G.inv[id]} <span class="cost">+${sellPrice(id)}g</span><br><span class="dim">${itemSummary(id)}</span></button>`).join('')
+      +(un.length?`<h3>Unique treasures</h3><p class="dim">One of a kind — shops won't buy these.</p>`+un.map(id=>`<div class="card"><b>${ITEMS[id].n}</b> ×${G.inv[id]} <span class="bad tiny">can't be sold</span><br><span class="dim">${itemSummary(id)}</span></div>`).join(''):''); };
+  const p=panel('💰 Sell',body()); const bind=()=>p.querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{ const id=b.dataset.s; const it=ITEMS[id]; if(it.unique) return; const v=await ask(`<p>Sell <b>${it.n}</b> for ${sellPrice(id)} gold?</p>`,[{label:'Sell',value:1,cls:'primary'},{label:'Keep',value:0}]); if(v&&invHas(id)){ invAdd(id,-1); G.gold+=sellPrice(id); sfx('buy'); refreshHUD(); p.refresh(null,body()); bind(); } }); bind(); }
+// ---- 🏟 arena: entry fees, shrinking purses, trophies ----
+const ARENA={pit:{name:'Pit bout',desc:'2 gladiators',grp:['gladiator','gladiator'],fee:60,prize:260},tolli:{name:'Champion\'s challenge',desc:'Tolli\'s pit trio · she joins you if you win',grp:['gladiator','jackal','gladiator'],fee:100,prize:300},grand:{name:'Grand bout',desc:'3 Shard Knights',grp:['shardknight','shardknight','shardknight'],fee:300,prize:1000}};
+const TROPHIES=[{k:'bronze',item:'trophy_bronze',name:'Bronze',need:'Win 1 pit bout',ok:A=>(A.total.pit||0)>=1,reward:'150 gold',give:()=>{ G.gold+=150; }},
+ {k:'silver',item:'trophy_silver',name:'Silver',need:'Win 3 pit bouts and beat Tolli',ok:A=>(A.total.pit||0)>=3&&(A.total.tolli||0)>=1,reward:'Gladiator\'s Band (unique accessory)',give:()=>invAdd('gladiator_band')},
+ {k:'gold',item:'trophy_gold',name:'Gold',need:'Win a Grand bout',ok:A=>(A.total.grand||0)>=1,reward:'Laurel Folio (8-page spellbook)',give:()=>invAdd('book_laurel')},
+ {k:'champ',item:'trophy_champ',name:'Champion',need:'Win 3 Grand bouts',ok:A=>(A.total.grand||0)>=3,reward:'Grand Grimoire (9-page spellbook)',give:()=>invAdd('book_grand')}];
+function arenaPrize(a){ const A=G.arena; const w=(A.wins[a]||0); return Math.round(ARENA[a].prize*Math.max(0.2,Math.pow(0.7,w))); }
+function openArena(){ ensureV4(G); const A=G.arena; const body=()=>`${sceneImg('bg_arena')}<p>${portraitHtml('pitmaster','sm')} "Blood and sand! Pay to fight, win the purse. The crowd gets bored of the same champion — purses shrink each win and recover after you slay a great beast."</p>
+   <div class="col">${Object.entries(ARENA).filter(([k])=>k!=='tolli'||!G.chars.tolli).map(([k,b])=>`<button class="btn big ${k==='tolli'?'primary':''}" data-a="${k}" ${G.gold<b.fee?'disabled':''}>${b.name} — ${b.desc}<br><small>Entry ${b.fee}g · purse <b>${k==='tolli'?b.prize:arenaPrize(k)}g</b>${k!=='tolli'&&(A.wins[k]||0)?` (shrunk by ${A.wins[k]} recent win${A.wins[k]>1?'s':''})`:''}</small></button>`).join('')}
+   ${G.chars.tolli?'<p class="good">Tolli the champion travels with you now.</p>':''}</div>
+   <h3>Trophies</h3>${TROPHIES.map(t=>`<div class="card crow"><div class="cinfo"><b>${A.trophies[t.k]?'🏆':'▫'} ${t.name}</b> — ${t.need}<br><span class="dim">Prize: ${t.reward}</span></div>${A.trophies[t.k]?'<span class="good">won</span>':''}</div>`).join('')}
+   <p class="dim">Losing costs your entry fee, nothing more. Arena fights pay only the purse (no monster gold).</p>`;
+  const p=panel('🏟 Qadir Arena',body()); p.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{ const a=b.dataset.a; const bt=ARENA[a]; if(G.gold<bt.fee) return; G.gold-=bt.fee; refreshHUD(); closeAllPanels();
+    const v=await startBattle(bt.grp,{bg:'arena',arena:1,noRun:1}); if(v==='win'){ const prize=a==='tolli'?bt.prize:arenaPrize(a); G.gold+=prize; A.wins[a]=(A.wins[a]||0)+1; A.total[a]=(A.total[a]||0)+1; toast(`Arena purse: +${prize} gold`);
+      if(a==='tolli'&&!G.chars.tolli){ await talk('tolli',['"Ha! You hit like a sandstorm. I have been bored for three years."','"Take me with you. I want to fight something that can actually beat me."']); recruit('tolli'); G.flags.arena_won=1; }
+      for(const t of TROPHIES) if(!A.trophies[t.k]&&t.ok(A)){ A.trophies[t.k]=1; invAdd(t.item); t.give(); sfx('fanfare'); await say(`<h2>🏆 ${t.name} trophy!</h2><p>${t.need} — done.</p><p>Prize: <b>${t.reward}</b></p>`); } }
+    autosaveSoon(); refreshHUD(); renderTown(); }); }
+// ---- 📖 bestiary ----
+function openBestiary(){ const ids=Object.keys(G.seenFoes||{}).filter(id=>ENEMIES[id]); const all=Object.keys(ENEMIES).length; const D=diffCfg();
+  panel('📖 Bestiary',`<p class="dim">${ids.length} of ${all} monsters met. Defeat a monster 3 times to learn its stats and weaknesses, 5 times for its loot. Numbers are for <b>${D.name}</b> difficulty.</p>`+(ids.length?ids.sort((a,b)=>ENEMIES[a].lv-ENEMIES[b].lv).map(id=>{ const E=ENEMIES[id]; const k=(G.kills&&G.kills[id])||0; const known=G.known[id]||k>=3;
+    const w=Object.keys(E.el).filter(e=>E.el[e]>1).map(e=>ELEMS[e]).join(' '), r=Object.keys(E.el).filter(e=>E.el[e]<1).map(e=>ELEMS[e]+(E.el[e]===0?' (immune)':'')).join(' ');
+    return `<div class="card crow"><img class="port sm" src="${enemyImgUrl(id)}"><div><b>${E.name}</b> <span class="dim">Lv ${E.lv}${E.boss?' · boss':''}${UNDEAD.has(id)?' · undead':''} · defeated ${k}×</span><br>${known?(E.shift?'Weakness shifts during battle':`<span class="good">Weak: ${w||'none'}</span> <span class="bad">Resists: ${r||'none'}</span>`):'<span class="dim">Weaknesses unknown — Analyze it, hit it with elements, or defeat it 3 times.</span>'}
+      ${k>=3?`<br><span class="dim">HP ${Math.round(E.hp*D.hp)} · ATK ${Math.round(E.atk*D.dmg)} · MAG ${Math.round(E.mag*D.dmg)} · DEF ${E.def} · SPD ${E.spd} · ${E.xp} XP · ${E.gold}g${E.imm.length?' · immune: '+E.imm.join(', '):''}</span>`:''}
+      ${k>=5?`<br><span class="dim">Loot: ${E.drop&&ITEMS[E.drop[0]]?ITEMS[E.drop[0]].n+' ('+Math.round(E.drop[1]*100)+'%)':'none'} · Steal: ${ITEMS[E.steal]?ITEMS[E.steal].n:'—'}</span>`:''}
+      ${E.boss&&BOSSV3[id]?`<br><span class="dim">Fights in ${BOSSV3[id].phases.length+1} phases; warns before <b>${EACT[BOSSV3[id].big].name}</b>.</span>`:''}${E.desc?`<br><span class="dim">${E.desc}</span>`:''}</div></div>`; }).join(''):'<p class="dim">Defeat monsters to fill the bestiary.</p>')); }
+// ---- ⚙ settings: battle speed and difficulty ----
+PREF_KEYS.push('diff');
+function openSettings(){ const sel=(k,d,opts)=>{ const v=prefGet(k,d); return `<div class="setrow"><span>${opts.label}</span><div class="seg">${opts.v.map(([val,lab])=>`<button class="btn small ${v===val?'on':''}" data-k="${k}" data-v="${val}">${lab}</button>`).join('')}</div></div>`; };
+  const body=()=>`${sel('diff','normal',{label:'Difficulty',v:[['story','Story'],['normal','Normal'],['hard','Hard']]})}<p class="dim tiny">${diffCfg().desc} Change it any time; it applies from the next battle.</p>
+   ${sel('speed','normal',{label:'Battle speed',v:[['normal','Readable'],['fast','Fast'],['instant','Instant']]})}<p class="dim tiny">Readable leaves time to see who hit whom. You can also tap ⏩ during a battle, and 📜 Log shows the whole fight.</p>
+   ${sel('autosave','on',{label:'Autosave',v:[['on','On'],['off','Off']]})}<p class="dim tiny">Autosave saves as you walk, after battles and shopping, and when you leave the app. Inns, springs and shrines always save. Your 3 manual slots are never overwritten.</p>
+   ${sel('mute','off',{label:'Sound',v:[['off','🔊 On'],['on','🔇 Muted']]})}
+   ${sel('vol_music','0.5',{label:'Music volume',v:[['0','Off'],['0.25','Low'],['0.5','Mid'],['0.8','High']]})}
+   ${sel('vol_sfx','0.6',{label:'Effects volume',v:[['0','Off'],['0.3','Low'],['0.6','Mid'],['0.9','High']]})}
+   ${sel('text','large',{label:'Text size',v:[['normal','Normal'],['large','Large'],['xlarge','X-Large']]})}
+   ${sel('enc','normal',{label:'Random battles',v:[['low','Fewer'],['normal','Normal'],['high','More']]})}
+   ${sel('tips','on',{label:'First-time tips',v:[['on','On'],['off','Off']]})}
+   ${sel('minimap','on',{label:'Dungeon minimap',v:[['on','On'],['off','Off']]})}
+   <div class="setrow"><span>Map zoom</span><div class="seg"><button class="btn small" data-z="-">－</button><b>${Math.round(VIEW.zoom*100)}%</b><button class="btn small" data-z="+">＋</button></div></div>
+   <div class="row"><button class="btn big primary" id="set-reset">↺ Reset to phone defaults</button></div>
+   <div class="row"><button class="btn" id="set-errlog">🩺 Problem log</button></div>
+   <p class="dim">Reset puts every setting back to how it shipped (Normal difficulty, Readable battles). Your saves are never touched. Pinch-zoom works on every screen.</p>
+   <p class="dim">Silent switch: on iPhone the game follows the ring/silent switch.</p>`;
+  const p=panel('⚙ Settings',body()); const bind=()=>{ p.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{ prefSet(b.dataset.k,b.dataset.v); applyPrefs(); sfx('select'); if(b.dataset.k==='tips'&&b.dataset.v==='on') prefSet('tips_seen',''); p.refresh(null,body()); bind(); });
+    p.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>{ setZoom(VIEW.zoom*(b.dataset.z==='+'?1.25:0.8)); p.refresh(null,body()); bind(); });
+    p.querySelector('#set-reset').onclick=()=>{ resetPhoneDefaults(); p.refresh(null,body()); bind(); }; p.querySelector('#set-errlog').onclick=()=>openErrLog(); }; bind(); }
+// ---- prompts and the one-time "what's new" ----
+{ const lp0=levelPrompts; levelPrompts=async function(){ await lp0(); const who=rosterChars().filter(c=>c.lv>=4&&treePts(c)>0&&treeOf(c.cls).some(b=>b.nodes.some(n=>!treeWhyNot(c,n)))); if(who.length&&!B) toast(`🌳 ${who.map(c=>escapeHtml(c.name)).join(', ')} can learn new skills: 👥 Party → 🌳 Skill tree`); }; }
+{ const ls0=loadState; loadState=function(obj){ const r=ls0.apply(this,arguments); if(G&&G._v4note){ delete G._v4note; setTimeout(async()=>{ const w=typeof choicesList==='function'?choicesList():[]; const big=w.some(([,x])=>x.some(y=>!y.startsWith('🌳'))); const v=await ask(`<h2>Shards v${GAME_VERSION}</h2><p>Your save was upgraded.</p><ul class="news"><li>🌳 Old paths are now <b>skill-tree branches</b>. Your points were placed in the same branch, and everyone gets <b>one free reset</b> at a temple.</li><li>📖 Spells now live in a <b>spellbook</b> (4 pages to start). Rewrite it at inns, springs or shrines.</li><li>⚔ Battles are slower and easier to follow — tap ⏩ for Fast, 📜 for the full log. Monsters are tougher; pick Story / Normal / Hard in ⚙ Settings.</li></ul>${w.length?`<h3>Choices waiting</h3><ul class="news">${w.map(([c,x])=>`<li><b>${escapeHtml(c.name)}</b> (Lv ${c.lv}): ${x.join(' · ')}</li>`).join('')}</ul><p class="dim">Spend them in 👥 Party → 🌳 Skill tree. Everyone also has one free reset at a temple.</p>`:''}`,big?[{label:'🌳 Open skill tree',value:1,cls:'primary'},{label:'Later',value:0}]:[{label:'OK',value:0,cls:'primary'}]); if(v) openTree(w[0][0]); },400); } return r; }; }
+
+// ---- 24_v03_progression.js ----
+// =================== v0.3.0 long-term growth: level cap 100, promotions, masteries, legendary classes, paragon, boons ===================
+// Schedule (every class): Lv4-12 class branches (capstone lockout) · Lv9 discipline · Lv15/20/25 branch tier 2 · Lv16 ⭐ Promotion (1 of 3)
+// Lv17-27 promotion nodes · Lv28 🏅 Mastery (1 of 4) · Lv30 🔱 Apex (1 of 3 branches) · Lv31+ 🎁 a boon every level (1 of 3)
+// Lv32-40 mastery nodes · Lv45 👑 Legendary class (1 of 3) · Lv47-65 legendary nodes · Lv50-100 ✦ Paragon nodes, a new one every 10 levels.
+// After Lv100: every further "level" of XP gives another boon. Points: 1 per level + 1 per boss; there are far more nodes than points.
+const LV_CAP=100, SOFT_LV=35;
+// ---- XP: early levels a little slower, Lv12-30 clearly slower, then a long road to 100 ----
+function xpMul(lv){ return lv<=4?1.0:lv<=20?1.2+0.03*lv:lv<=30?1.8+0.125*(lv-20):3.05; }
+function xpBase(lv){ return 14*Math.pow(lv,2.1)+20*lv; }
+function xpNeed(lv){ lv=Math.max(1,lv|0); if(lv<=SOFT_LV) return Math.round(xpBase(lv)*xpMul(lv)); return Math.round(xpBase(SOFT_LV)*xpMul(SOFT_LV)*(1+0.04*(lv-SOFT_LV))); }
+function xpNeedOld(lv){ return Math.round(14*Math.pow(lv,2.1)+20*lv); }
+function gainXP(c,amt){ const ups=[]; c.xp+=Math.round(amt);
+  while(c.lv<LV_CAP&&c.xp>=xpNeed(c.lv)){ c.xp-=xpNeed(c.lv); const ohp=maxHP(c), omp=maxMP(c); const oldAb=abilities(c); c.lv++; c.pts+=c.lv<=SOFT_LV?PTS_PER_LV:(c.lv%2===0?1:0);
+    c.hp+=Math.max(0,maxHP(c)-ohp); c.mp+=Math.max(0,maxMP(c)-omp); const learned=abilities(c).filter(a=>!oldAb.includes(a)); ups.push({lv:c.lv,learned}); }
+  if(c.lv>=LV_CAP){ while(c.xp>=xpNeed(LV_CAP)){ c.xp-=xpNeed(LV_CAP); c.capBoons=(c.capBoons||0)+1; } }
+  return ups; }
+// ---- stats: full growth to Lv35, then a quarter of it (high levels are mostly about choices) ----
+function effLv(lv){ return lv<=SOFT_LV?lv:SOFT_LV+Math.floor((lv-SOFT_LV)*0.25); }
+function withEff(c,f){ if(!c||c._eff||c.lv<=SOFT_LV) return f(); const L=c.lv; c._eff=1; c.lv=effLv(L); try{ return f(); } finally{ c.lv=L; delete c._eff; } }
+{ const s0=stat; stat=function(c,s){ return withEff(c,()=>s0(c,s)); }; const h0=maxHP; maxHP=function(c){ return withEff(c,()=>h0(c)); }; const m0=maxMP; maxMP=function(c){ return withEff(c,()=>m0(c)); }; }
+// ---- generated abilities (stronger versions of a source ability) ----
+function abClone(id,src,name,mult,mpMult,extra){ const S=AB[src]; if(!S){ return null; } const A=Object.assign(JSON.parse(JSON.stringify(S)),extra||{}); A.name=name; A.mp=Math.max(S.mp?1:0,Math.round((S.mp||0)*(mpMult||1.3)));
+  let d=S.desc||''; if(S.p){ A.p=+(S.p*mult).toFixed(2); d=d.replace(Math.round(S.p*100)+'%',Math.round(A.p*100)+'%'); } A.desc=(S.p?'':`Empowered ${S.name}. `)+d+(S.p&&d===S.desc?` (${Math.round(mult*100)}% of ${S.name})`:''); A.gen=1; AB[id]=A; return id; }
+const scaleMods=(m,k)=>Object.fromEntries(Object.entries(m).map(([a,v])=>[a,+(v*k).toFixed(3)]));
+const modText=m=>Object.entries(m).map(([k,v])=>{ const nm={str:'Strength',int:'Intellect',agi:'Agility',vit:'Vitality',spi:'Spirit',hp:'max HP',mp:'max MP',def:'defense',res:'magic resistance',crit:'critical chance',phys:'weapon damage',spell:'spell damage',heal:'healing',stp:'status chance',spd:'speed'}[k]||(k.startsWith('el_')?(ELEMS[k.slice(3)]||k.slice(3))+' spells':k);
+  return ['str','int','agi','vit','spi'].includes(k)?`+${v} ${nm}`:k==='spd'?`+${v} ${nm}`:`+${+(v*100).toFixed(1)}% ${nm}`; }).join(', ');
+// ---- ⭐ promotions (Lv16): 3 per class, each the advanced form of one branch ----
+const PROMOS={
+ blade:[['swordmaster','Swordmaster','Lightning-fast blade work and critical hits.',[['twin_cut','Hundred Blades'],['power_strike','Iaido Slash'],['thousand_cuts','Blade Storm']]],['knightcap','Knight-Captain','Shields the party and punishes foes.',[['guard_ally','Shield Wall'],['bulwark','Banner of Steel'],['judgment','Captain\'s Verdict']]],['runeblade','Runeblade','Rune-carved steel of fire, ice and storm.',[['flame_edge','Rune of Cinders'],['frost_edge','Rune of Rime'],['storm_blade','Rune Tempest']]]],
+ vanguard:[['juggernaut','Juggernaut','An unstoppable wall that hits back.',[['shield_bash','Ram'],['last_stand','Unbreakable'],['earthsplitter','Quake Charge']]],['warlord','Warlord','Big sweeping hits paid for in blood.',[['cleave','Warlord\'s Sweep'],['rally','War Cry'],['blood_price','Red Harvest']]],['crusader','Crusader','Holy armor and healing light.',[['holy_guard','Crusader\'s Ward'],['consecrate','Holy Ground'],['oath_of_light','Radiant Oath']]]],
+ arcanist:[['archmage','Archmage','Raw elemental devastation.',[['firestorm','Inferno'],['blizzard','Absolute Zero'],['tempest','Sky Wrath']]],['enchanter','Enchanter','Sleep, silence and stolen mana.',[['sleep_mist','Dreamfall'],['silence_veil','Hush'],['mana_siphon','Soul Siphon']]],['tidesage','Tidesage','Soak, freeze and drown.',[['tidal_lance','Riptide'],['glacier','Iceberg'],['maelstrom','Leviathan']]]],
+ scout:[['sharpshooter','Sharpshooter','Precise, deadly shots.',[['aimed_shot','Headshot'],['volley','Arrow Rain'],['deadeye','Perfect Shot']]],['shadowthief','Shadow Thief','Steal, vanish and strike.',[['mug','Pickpocket Strike'],['smoke_screen','Vanish'],['assassinate','Death Mark']]],['grenadier','Grenadier','Bigger flasks and party remedies.',[['firebomb','Napalm'],['frost_bomb','Cryo Bomb'],['panacea','Elixir Mist']]]],
+ acolyte:[['bishop','Bishop','Mass healing and resurrection.',[['mend_all','Grand Mending'],['revive','Resurrection'],['sanctuary','Holy Sanctum']]],['inquisitor','Inquisitor','Holy hammer of judgment.',[['smite','Purging Smite'],['holy_strike','Hammer of Dawn'],['divine_wrath','Wrath of Heaven']]],['seer','Seer','Barriers, blessings and second chances.',[['barrier','Greater Barrier'],['blessing','Benediction'],['miracle','Second Dawn']]]],
+ machinist:[['deadshot','Deadshot','Heavy guns and burning rounds.',[['rapid_fire','Gatling'],['incendiary','Dragon Rounds'],['railshot','Hyper Rail']]],['engineer','Engineer','Drones, overdrive and tesla grids.',[['repair_drone','Med Drone Swarm'],['overclock','Overdrive'],['tesla_coil','Tesla Grid']]],['sapper','Sapper','Explosives for every crowd.',[['frag_grenade','Cluster Bomb'],['flashbang','Stun Grenade'],['payload','Big Payload']]]],
+ shade:[['assassin','Assassin','Strike from the shadows.',[['backstab','Throat Cut'],['shadowstep','Phantom Step'],['eclipse','Total Eclipse']]],['warlock','Warlock','Curses and soul drain.',[['curse','Hex of Ruin'],['life_leech','Soul Drain'],['doom_tide','Doom']]],['plaguelord','Plaguelord','Poison that spreads and rots.',[['toxin','Blight'],['plague','Pandemic'],['wither','Rot']]]],
+ brawler:[['beastfist','Beastfist','Savage leaps and fangs.',[['pounce','Lion Leap'],['roar','Beast Roar'],['tiger_fang','Dragon Fang']]],['monksage','Monk Sage','Counters, pressure points and calm.',[['counter_stance','Mirror Stance'],['pressure_point','Death Touch'],['inner_peace','Nirvana']]],['stormfist','Storm Fist','Chained lightning fists.',[['volt_palm','Thunder Palm'],['thunder_stance','Storm Stance'],['raijin','Raijin Fury']]]],
+ starseer:[['timeweaver','Timeweaver','Bend time for the party.',[['haste_all','Accelerate'],['stop','Time Stop'],['rewind','Grand Rewind']]],['astromancer','Astromancer','Falling stars and crushing gravity.',[['meteor_shard','Meteor'],['gravity','Crush'],['supernova','Big Bang']]],['voidlord','Void Lord','The abyss itself.',[['void_bolt','Abyss Bolt'],['event_horizon','Black Hole'],['singularity','Oblivion']]]],
+};
+const MASTERIES={
+ ferocity:{name:'Ferocity',desc:'Hit harder and crit more.',m:[{phys:0.02},{crit:0.01},null,{str:1,agi:1}],ab:['cleave','Rampage',1.6]},
+ bulwark:{name:'Bulwark',desc:'More HP and armor.',m:[{hp:0.02},{def:0.02,res:0.02},null,{vit:2}],ab:['rampart','Fortress',1]},
+ arcana:{name:'Arcana',desc:'Stronger spells, deeper MP.',m:[{spell:0.02},{mp:0.03},null,{int:1,spi:1}],ab:['supernova','Arcane Nova',0.9]},
+ celerity:{name:'Celerity',desc:'Act first, act often.',m:[{spd:0.4},{crit:0.01,stp:0.02},null,{agi:2}],ab:['haste_all','Blitz',1]},
+};
+const LEGENDS={
+ exalted:{name:'Exalted',desc:'Overwhelming power.',mult:1.6,mp:1.4,m:[{phys:0.02,spell:0.02},{crit:0.01},{str:1,int:1}]},
+ eternal:{name:'Eternal',desc:'Unkillable and efficient.',mult:1.3,mp:0.8,m:[{hp:0.03},{def:0.02,res:0.02,heal:0.02},{vit:1,spi:1}]},
+ ascendant:{name:'Ascendant',desc:'Speed, MP and status mastery.',mult:1.45,mp:1.1,m:[{spd:0.3,crit:0.005},{mp:0.03,stp:0.02},{agi:1,int:1}]},
+};
+const PARAGON=[['might','Paragon Might',{str:1},50],['mind','Paragon Mind',{int:1},50],['grace','Paragon Grace',{agi:1},50],['vigor','Paragon Vigor',{vit:1},60],['soul','Paragon Soul',{spi:1},60],['focus','Paragon Focus',{crit:0.005,stp:0.01},70],['fort','Paragon Fortitude',{hp:0.01,mp:0.01},80],['ward','Paragon Ward',{def:0.01,res:0.01},90],['apex','Paragon Apex',{phys:0.01,spell:0.01,heal:0.01},100]];
+const BOONS={str:['+1 Strength',{str:1}],int:['+1 Intellect',{int:1}],agi:['+1 Agility',{agi:1}],vit:['+1 Vitality',{vit:1}],spi:['+1 Spirit',{spi:1}],hp:['+1% max HP',{hp:0.01}],mp:['+1.5% max MP',{mp:0.015}],crit:['+0.4% critical chance',{crit:0.004}],phys:['+1% weapon damage',{phys:0.01}],spell:['+1% spell damage',{spell:0.01}],heal:['+1.5% healing',{heal:0.015}],def:['+1% defense',{def:0.01}],res:['+1% magic resistance',{res:0.01}],stp:['+1% status chance',{stp:0.01}]};
+const TIER_LV={promo:16,mast:28,leg:45};
+// ---- node builders ----
+const XNODES={}; // id -> node, for promotion / mastery / legendary / paragon
+function pasNode(id,grp,gk,name,mods,lv,ranks,req,cost){ return XNODES[id]={id,grp,gk,kind:'pas',name,mods,desc:modText(mods),lv,cost:cost||1,ranks,req}; }
+function abNode(id,grp,gk,ab,lv,cost,req,free){ return XNODES[id]={id,grp,gk,kind:'ab',ab,lv,cost,ranks:1,req,free:free?1:0}; }
+function promoBranches(clsId){ return PROMOS[clsId]||[]; }
+function promoNodes(clsId,key){ const P=promoBranches(clsId).find(p=>p[0]===key); if(!P) return []; const k='pr_'+key; if(XNODES[k+':1']) return [k+':1',k+':p1',k+':2',k+':p2',k+':3',k+':p3'].map(i=>XNODES[i]);
+  const T=treeOf(clsId); const i=promoBranches(clsId).indexOf(P); const brKey=T[i]?T[i].key:T[0].key; const pas=TREE_PAS[brKey]||[['Training',{hp:0.03},''],['Practice',{def:0.03},'']];
+  const ids=P[3].map(([src,nm],j)=>abClone(k+'_a'+j,src,nm,[1.35,1.35,1.4][j],1.25));
+  return [abNode(k+':1','promo',key,ids[0],TIER_LV.promo,0,null,1),pasNode(k+':p1','promo',key,P[1]+' Training',scaleMods(pas[0][1],1.5),17,3,k+':1'),abNode(k+':2','promo',key,ids[1],19,1,k+':1'),
+    pasNode(k+':p2','promo',key,P[1]+' Discipline',scaleMods(pas[1][1],1.5),22,3,k+':2'),abNode(k+':3','promo',key,ids[2],24,2,k+':2'),pasNode(k+':p3','promo',key,P[1]+' Mastery',{hp:0.02,phys:0.02,spell:0.02},27,5,k+':3')]; }
+function mastNodes(key){ const M=MASTERIES[key]; if(!M) return []; const k='ms_'+key; if(XNODES[k+':1']) return [k+':1',k+':2',k+':3',k+':4'].map(i=>XNODES[i]); const ab=abClone(k+'_a',M.ab[0],M.ab[1],M.ab[2],1.2);
+  return [pasNode(k+':1','mast',key,M.name+' I',M.m[0],TIER_LV.mast,5),pasNode(k+':2','mast',key,M.name+' II',M.m[1],32,5,k+':1'),abNode(k+':3','mast',key,ab,36,2,k+':2'),pasNode(k+':4','mast',key,M.name+' III',M.m[3],40,5,k+':3')]; }
+function legNodes(clsId,key){ const L=LEGENDS[key]; if(!L) return []; const k='lg_'+clsId+'_'+key; if(XNODES[k+':1']) return [k+':1',k+':p1',k+':2',k+':p2',k+':3',k+':p3'].map(i=>XNODES[i]);
+  const T=treeOf(clsId); const caps=T.map(b=>b.nodes.find(n=>n.cap).ab); const ids=caps.map((a,j)=>abClone(k+'_a'+j,a,L.name+' '+AB[a].name,L.mult,L.mp));
+  return [abNode(k+':1','leg',key,ids[0],TIER_LV.leg,0,null,1),pasNode(k+':p1','leg',key,L.name+' Might',L.m[0],47,5,k+':1'),abNode(k+':2','leg',key,ids[1],50,2,k+':1'),pasNode(k+':p2','leg',key,L.name+' Grace',L.m[1],55,5,k+':2'),
+    abNode(k+':3','leg',key,ids[2],60,3,k+':2'),pasNode(k+':p3','leg',key,L.name+' Glory',L.m[2],65,10,k+':3')]; }
+function paraNodes(){ return PARAGON.map(([k,nm,m,lv])=>XNODES['pa_'+k]||pasNode('pa_'+k,'para',null,nm,m,lv,10)); }
+// build everything once so node ids always resolve (old saves, validation)
+function buildX(){ for(const cl in CLASSES){ for(const P of promoBranches(cl)) promoNodes(cl,P[0]); for(const k in LEGENDS) legNodes(cl,k); } for(const k in MASTERIES) mastNodes(k); paraNodes(); }
+// ---- class branches get tier 2 (Lv15/20/25) and a 🔱 Apex (Lv30, needs 12 points in the branch, only one Apex) ----
+function treeOf(clsId){ if(TREE_CACHE[clsId]) return TREE_CACHE[clsId]; const C=CLASSES[clsId]; const br=[];
+  for(const [k,pa] of Object.entries(C.paths)){ const pas=TREE_PAS[k]||[['Training',{hp:0.03},'+3% max HP'],['Practice',{def:0.03},'+3% defense']]; const a=pa.abil;
+    const n=[{id:k+':1',br:k,kind:'ab',ab:a[0][1],lv:4,cost:1,ranks:1},{id:k+':p1',br:k,kind:'pas',name:pas[0][0],mods:pas[0][1],desc:pas[0][2],lv:5,cost:1,ranks:3,req:k+':1'},
+      {id:k+':2',br:k,kind:'ab',ab:a[1][1],lv:7,cost:1,ranks:1,req:k+':1'},{id:k+':p2',br:k,kind:'pas',name:pas[1][0],mods:pas[1][1],desc:pas[1][2],lv:9,cost:1,ranks:3,req:k+':2'},
+      {id:k+':cap',br:k,kind:'ab',ab:a[2][1],lv:12,cost:2,ranks:1,req:k+':2',cap:1,need:4}];
+    const g=abClone('gr_'+k,a[1][1],'Greater '+AB[a[1][1]].name,1.35,1.3); const m3=scaleMods(pas[0][1],1.5), m4=scaleMods(pas[1][1],1.5); const apx=Object.assign(scaleMods(pas[0][1],3),scaleMods(pas[1][1],3)); apx.hp=(apx.hp||0)+0.05;
+    n.push({id:k+':p3',br:k,kind:'pas',name:'Expert '+pas[0][0],mods:m3,desc:modText(m3),lv:15,cost:1,ranks:3,req:k+':p1'},{id:k+':3',br:k,kind:'ab',ab:g,lv:20,cost:1,ranks:1,req:k+':2'},
+      {id:k+':p4',br:k,kind:'pas',name:'Expert '+pas[1][0],mods:m4,desc:modText(m4),lv:25,cost:1,ranks:3,req:k+':p2'},{id:k+':apex',br:k,kind:'pas',name:'🔱 '+pa.name+' Apex',mods:apx,desc:modText(apx),lv:30,cost:3,ranks:1,req:k+':3',apex:1,need:12});
+    br.push({key:k,name:pa.name,desc:pa.desc,gr:pa.gr,hpL:pa.hpL,arm:pa.arm,nodes:n}); }
+  return TREE_CACHE[clsId]=br; }
+function treeNode(c,id){ if(XNODES[id]) return XNODES[id]; if(!c) return null; for(const b of treeOf(c.cls)) for(const n of b.nodes) if(n.id===id) return n; return null; }
+function apexTaken(c){ for(const b of treeOf(c.cls)) if(treeRank(c,b.key+':apex')) return b.key; return null; }
+function tierOpen(c,t){ return c.lv>=TIER_LV[t]&&!c[t]; }
+function treeWhyNot(c,n){ if(treeRank(c,n.id)>=n.ranks) return 'Maxed'; if(n.grp&&n.grp!=='para'&&c[n.grp]!==n.gk) return 'Choose this '+({promo:'promotion',mast:'mastery',leg:'legendary class'}[n.grp])+' first';
+  if(c.lv<n.lv) return 'Needs Lv '+n.lv; if(n.req&&!treeRank(c,n.req)) return 'Learn the one above first';
+  if(n.cap){ const ct=capTaken(c); if(ct&&ct!==n.br) return '🔒 Locked: you took another capstone'; if(branchSpent(c,n.br)<n.need) return `Spend ${n.need} points in this branch first`; }
+  if(n.apex){ const at=apexTaken(c); if(at&&at!==n.br) return '🔒 Locked: you took another Apex'; if(branchSpent(c,n.br)<n.need) return `Spend ${n.need} points in this branch first`; }
+  if(treePts(c)<n.cost) return `Needs ${n.cost} point${n.cost>1?'s':''}`; return ''; }
+function treeEarned(c){ return Math.max(0,Math.min(c.lv,LV_CAP)-1)+((G&&G.bossPts)||0); }
+// passives from nodes and from boons
+function treeAdd(c,k){ if(!c) return 0; let v=0; if(c.tree) for(const id in c.tree){ const n=treeNode(c,id); if(n&&n.kind==='pas'&&n.mods&&n.mods[k]) v+=n.mods[k]*c.tree[id]; }
+  if(c.boons) for(const b in c.boons){ const B=BOONS[b]; if(B&&B[1][k]) v+=B[1][k]*c.boons[b]; } return v; }
+function treeReset(c){ c.tree={}; c.promo=null; c.mast=null; c.leg=null; c.boons={}; syncPath(c); clampHPMP(c); syncBook(c); }
+// ---- choosing a tier ----
+function tierChoices(c,t){ return t==='promo'?promoBranches(c.cls).map(P=>({key:P[0],name:P[1],desc:P[2],nodes:promoNodes(c.cls,P[0])})):t==='mast'?Object.entries(MASTERIES).map(([k,M])=>({key:k,name:M.name,desc:M.desc,nodes:mastNodes(k)})):Object.entries(LEGENDS).map(([k,L])=>({key:k,name:L.name+' '+cls(c).name,desc:L.desc,nodes:legNodes(c.cls,k)})); }
+function tierNodes(c,t){ if(!c[t]) return []; const o=tierChoices(c,t).find(x=>x.key===c[t]); return o?o.nodes:[]; }
+function tierTitle(c,t){ if(!c[t]) return ''; const o=tierChoices(c,t).find(x=>x.key===c[t]); return o?o.name:''; }
+function chooseTier(c,t,key){ if(!tierOpen(c,t)) return false; const o=tierChoices(c,t).find(x=>x.key===key); if(!o) return false; c[t]=key; c.tree=c.tree||{}; for(const n of o.nodes) if(n.free) c.tree[n.id]=1; syncBook(c,true); clampHPMP(c); return true; }
+// ---- 🎁 boons: one pick each level from 31, plus one per extra level of XP after 100 ----
+function boonsOwed(c){ const got=Object.values(c.boons||{}).reduce((a,b)=>a+b,0); return Math.max(0,Math.max(0,Math.min(c.lv,LV_CAP)-30)+(c.capBoons||0)-got); }
+function boonOffer(c){ const n=Object.values(c.boons||{}).reduce((a,b)=>a+b,0); let h=0; const s=c.id+':'+n; for(let i=0;i<s.length;i++) h=(h*31+s.charCodeAt(i))>>>0; const keys=Object.keys(BOONS); const out=[];
+  while(out.length<3){ h=(h*1103515245+12345)>>>0; const k=keys[h%keys.length]; if(!out.includes(k)) out.push(k); } return out; }
+function takeBoon(c,k){ if(!boonsOwed(c)||!boonOffer(c).includes(k)) return false; const ohp=maxHP(c),omp=maxMP(c); c.boons=c.boons||{}; c.boons[k]=(c.boons[k]||0)+1; c.hp+=Math.max(0,maxHP(c)-ohp); c.mp+=Math.max(0,maxMP(c)-omp); clampHPMP(c); return true; }
+// what is waiting for this hero (used by badges, prompts and the migration note)
+function choicesWaiting(c){ const out=[]; for(const t of ['promo','mast','leg']) if(tierOpen(c,t)) out.push({promo:'⭐ Promotion',mast:'🏅 Mastery',leg:'👑 Legendary class'}[t]); const b=boonsOwed(c); if(b) out.push(`🎁 ${b} boon${b>1?'s':''}`); const p=treePts(c); if(p&&c.lv>=4&&allNodes(c).some(n=>!treeWhyNot(c,n))) out.push(`🌳 ${p} point${p>1?'s':''}`); return out; }
+function allNodes(c){ return [...treeOf(c.cls).flatMap(b=>b.nodes),...tierNodes(c,'promo'),...tierNodes(c,'mast'),...tierNodes(c,'leg'),...paraNodes()]; }
+function nextUnlock(c){ const lvls=[...new Set(allNodes(c).map(n=>n.lv).concat(Object.values(TIER_LV),c.lv<31?[31]:[]))].filter(l=>l>c.lv).sort((a,b)=>a-b); return lvls[0]||null; }
+// ---- abilities include promotion / mastery / legendary skills (they are tree nodes too) ----
+// ---- the sim / auto-pick ----
+{ const at0=autoTree; autoTree=function(c,pref){ const T=treeOf(c.cls); const bi=Math.max(0,T.findIndex(b=>b.key===(pref||c.path)));
+  if(tierOpen(c,'promo')) chooseTier(c,'promo',promoBranches(c.cls)[bi][0]); if(tierOpen(c,'mast')) chooseTier(c,'mast',['ferocity','arcana','bulwark','celerity'][['blade','vanguard','brawler','scout'].includes(c.cls)?0:1]); if(tierOpen(c,'leg')) chooseTier(c,'leg','exalted');
+  at0(c,pref); let g=0; while(treePts(c)>0&&g++<400){ const n=allNodes(c).find(n=>!treeWhyNot(c,n)); if(!n) break; treeBuy(c,n.id); } let b=0; while(boonsOwed(c)&&b++<200) takeBoon(c,boonOffer(c)[0]); }; }
+// ---- saves: new fields, prompts after migration ----
+{ const e0=ensureV4; ensureV4=function(s){ e0(s); if(s&&s.chars) for(const id in s.chars){ const c=s.chars[id]; if(!c) continue; if(c.lv>LV_CAP) c.lv=LV_CAP; for(const t of ['promo','mast','leg']) if(c[t]&&!(t==='promo'?promoBranches(c.cls).some(p=>p[0]===c[t]):t==='mast'?MASTERIES[c[t]]:LEGENDS[c[t]])) c[t]=null;
+    if(!c.boons||typeof c.boons!=='object') c.boons={}; for(const k of Object.keys(c.boons)) if(!BOONS[k]||!(c.boons[k]>0)) delete c.boons[k]; if(!(c.capBoons>=0)) c.capBoons=0; } return s; }; }
+function choicesList(){ return rosterChars().map(c=>[c,choicesWaiting(c)]).filter(([,x])=>x.length); }
+{ const ls0=loadState; loadState=function(obj){ const mig=obj&&(obj.v||0)<4; const r=ls0.apply(this,arguments); try{ if(G&&!B&&!mig){ const w=choicesList().filter(([,x])=>x.some(y=>!y.startsWith('🌳'))); if(w.length) setTimeout(()=>toast(`Choices waiting: ${w.map(([c,x])=>escapeHtml(c.name)+' — '+x[0]).join(', ')} (👥 Party → 🌳 Skill tree)`),1200); } }catch(e){} return r; }; }
+{ const lp0=levelPrompts; levelPrompts=async function(){ await lp0(); if(B) return; for(const c of rosterChars()){ const x=choicesWaiting(c).filter(s=>!s.startsWith('🌳')); if(x.length) toast(`${escapeHtml(c.name)}: ${x.join(' · ')} — 👥 Party → 🌳 Skill tree`); } }; }
+buildX();
+// =================== UI: one skill-tree screen for every layer ===================
+function nodeLabel(n){ if(n.kind==='ab'){ const A=AB[n.ab]; if(!A) return '?'; return `${n.cap?'👑 ':''}<b>${A.name}</b> <span class="tag">${A.k}</span>${n.cap?' <span class="tag">capstone</span>':''}${n.free?' <span class="tag">free</span>':''}<br><span class="dim">${A.desc}</span>`; }
+  return `<b>${n.name}</b> <span class="tag">${n.apex?'apex':'passive'}</span><br><span class="dim">${n.desc}${n.ranks>1?' per rank':''}</span>`; }
+function nodeBtn(c,n){ const r=treeRank(c,n.id); const why=treeWhyNot(c,n); const own=r>=n.ranks;
+  return `<button class="btn lrow tnode ${own?'own':''}" data-n="${n.id}" ${why?'disabled':''}><span class="cost">${own?'✔':why&&/Needs Lv/.test(why)?'Lv '+n.lv:n.cost?n.cost+' pt':'free'}</span>${n.ranks>1?` <span class="tag">${r}/${n.ranks}</span>`:''} ${nodeLabel(n)}${why&&!own?`<br><span class="bad tiny">${why}</span>`:''}</button>`; }
+const TIER_INFO={promo:['⭐ Promotion','Pick one advanced class. It adds its own skills and passives (Lv16–27) and rules out the other two.'],mast:['🏅 Mastery','Pick one mastery for your second specialization (Lv28–40). The others are locked out.'],leg:['👑 Legendary class','Your final calling (Lv45–65). Pick one of three.']};
+function tierHtml(c,t){ const [title,blurb]=TIER_INFO[t]; const L=TIER_LV[t]; const ch=tierChoices(c,t);
+  if(c[t]){ const o=ch.find(x=>x.key===c[t]); return `<div class="card tree chosen tier"><h3>${title}: ${o.name}</h3><p class="dim">${o.desc}</p>${o.nodes.map(n=>nodeBtn(c,n)).join('')}</div>`; }
+  if(c.lv<L) return `<div class="card tree tier locked"><h3>${title} <span class="dim">at Lv ${L}</span></h3><p class="dim">${blurb}</p><p class="dim">Options: ${ch.map(o=>`<b>${o.name}</b> — ${o.desc}`).join(' · ')}</p></div>`;
+  return `<div class="card tree tier pick"><h3>${title} <span class="good">— choose one!</span></h3><p class="dim">${blurb} A temple reset can undo it.</p>${ch.map(o=>`<button class="btn lrow tpick" data-pick="${t}:${o.key}"><b>${o.name}</b><br><span class="dim">${o.desc}</span><br><span class="tiny">${o.nodes.filter(n=>n.kind==='ab').map(n=>`${AB[n.ab].name} (Lv ${n.lv})`).join(' · ')}</span></button>`).join('')}</div>`; }
+function openBoons(c,after){ const p=panel('🎁 '+escapeHtml(c.name)+' — boons','',{onBack:after}); const render=()=>{ const owed=boonsOwed(c); const got=Object.entries(c.boons||{});
+  p.refresh(null,`<p>From Lv 31 every level brings a <b>boon</b>: pick one of three small, permanent bonuses. After Lv ${LV_CAP}, each further level's worth of XP brings another.</p>
+   ${owed?`<p class="good">${owed} boon${owed>1?'s':''} to choose.</p><div class="col">${boonOffer(c).map(k=>`<button class="btn big" data-boon="${k}">${BOONS[k][0]}</button>`).join('')}</div>`:`<p class="dim">No boons waiting${c.lv<31?' — the first comes at Lv 31':''}.</p>`}
+   <h3>Taken</h3>${got.length?got.map(([k,v])=>`<span class="tag">${BOONS[k][0]} ×${v}</span>`).join(' '):'<p class="dim">None yet.</p>'}`);
+  p.querySelectorAll('[data-boon]').forEach(b=>b.onclick=()=>{ if(takeBoon(c,b.dataset.boon)){ sfx('levelup'); autosaveSoon(); } render(); }); }; render(); }
+function openTree(c,after){ const p=panel('🌳 '+escapeHtml(c.name)+' — skill tree','',{onBack:after}); const render=()=>{ const T=treeOf(c.cls); const tp=treePts(c); const ct=capTaken(c), at=apexTaken(c); const nx=nextUnlock(c); const owed=boonsOwed(c);
+  const sec=(id,label,html)=>`<h3 class="tsec" id="ts-${id}">${label}</h3>${html}`;
+  p.refresh(null,`<p><b class="good">${tp}</b> point${tp===1?'':'s'} to spend · earned ${treeEarned(c)} (1 per level after the first, +1 per story boss for everyone). Lv ${c.lv}/${LV_CAP}.</p>
+   <p class="dim tiny">${nx?`Next unlock at <b>Lv ${nx}</b>. `:''}There are far more nodes than points, so every point is a choice. Capstones (Lv12) and 🔱 Apexes (Lv30) each lock the other branches' ones. Points, promotions, masteries and boons come back at a temple (one free reset each).</p>
+   <div class="row tjump">${[['br','Branches'],['promo','⭐ Promotion'],['mast','🏅 Mastery'],['leg','👑 Legendary'],['para','✦ Paragon']].map(([k,l])=>`<button class="btn small" data-jump="${k}">${l}</button>`).join('')}<button class="btn small ${owed?'primary':''}" id="tr-boons">🎁 Boons${owed?' ('+owed+')':''}</button></div>
+   ${sec('br','Class branches',T.map(br=>{ const spent=branchSpent(c,br.key); const main=c.path===br.key; const gr=Object.entries(br.gr||{}).map(([s,v])=>`<span class="${v>0?'good':'bad'}">${s.toUpperCase()} ${v>0?'+':''}${v}/lv</span>`).join(' ');
+     return `<div class="card tree ${main?'chosen':''} ${(ct&&ct!==br.key)||(at&&at!==br.key)?'locked':''}"><h3>${br.name} <span class="dim">${spent} pts${main?' · main branch':''}</span></h3><p class="dim">${br.desc}<br>Main-branch growth: ${gr}${br.hpL?` <span class="${br.hpL>0?'good':'bad'}">HP ${br.hpL>0?'+':''}${br.hpL}/lv</span>`:''}${br.arm?' <span class="good">+heavy armor</span>':''}</p>${br.nodes.map(n=>nodeBtn(c,n)).join('')}</div>`; }).join(''))}
+   ${sec('promo','⭐ Promotion · Lv 16',tierHtml(c,'promo'))}${sec('mast','🏅 Mastery · Lv 28',tierHtml(c,'mast'))}${sec('leg','👑 Legendary class · Lv 45',tierHtml(c,'leg'))}
+   ${sec('para','✦ Paragon · Lv 50–100','<div class="card tree"><p class="dim">Ten-rank passives for the very long road. A new one opens every 10 levels.</p>'+paraNodes().map(n=>nodeBtn(c,n)).join('')+'</div>')}`);
+  p.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{ const el=p.querySelector('#ts-'+b.dataset.jump); if(el) el.scrollIntoView({block:'start'}); });
+  p.querySelector('#tr-boons').onclick=()=>openBoons(c,render);
+  p.querySelectorAll('[data-pick]').forEach(b=>b.onclick=async()=>{ const [t,k]=b.dataset.pick.split(':'); const o=tierChoices(c,t).find(x=>x.key===k); const v=await ask(`<p>Choose <b>${o.name}</b>?</p><p class="bad">This rules out the other ${t==='mast'?'three':'two'} options.</p><p class="dim">A temple reset can undo it.</p>`,[{label:'Choose',value:1,cls:'primary'},{label:'Cancel',value:0}]);
+    if(v&&chooseTier(c,t,k)){ sfx('levelup'); toast(`${escapeHtml(c.name)} is now <b>${o.name}</b>!`); autosaveSoon(); } render(); });
+  p.querySelectorAll('[data-n]').forEach(b=>b.onclick=async()=>{ const n=treeNode(c,b.dataset.n); const nm=n.kind==='ab'?AB[n.ab].name:n.name;
+    const v=await ask(`<p>Learn <b>${nm}</b> for ${n.cost} point${n.cost>1?'s':''}?</p>${n.cap?'<p class="bad">This capstone locks the other two branches\' capstones.</p>':''}${n.apex?'<p class="bad">This Apex locks the other two branches\' Apexes.</p>':''}<p class="dim">You can get points back at a temple.</p>`,[{label:'Learn',value:1,cls:'primary'},{label:'Cancel',value:0}]);
+    if(v&&treeBuy(c,n.id)){ sfx('levelup'); toast(`${escapeHtml(c.name)} learned <b>${nm}</b>.`); autosaveSoon(); } render(); }); };
+  render(); }
+// the party list shows waiting choices
+{ const cr0=charRow; charRow=function(c,i,active){ const h=cr0(c,i,active); const x=choicesWaiting(c).filter(s=>!s.startsWith('🌳')); return x.length?h.replace('<div class="hpmp">',`<div class="good">${x.join(' · ')}</div><div class="hpmp">`):h; }; }
+// keep critical chance sane at very high levels
+{ const kc=cCrit; cCrit=function(c){ return Math.min(0.5,kc(c)); }; }
 </script>
 </body></html>
