@@ -179,6 +179,9 @@ h2{ font-size:1.45em; } h3{ font-size:1.1em; }
 .pchoice .port.lg{ width:64px; height:64px; }
 ul.news{ text-align:left; padding-left:1.1em; } ul.news li{ margin:4px 0; }
 .sbk .btn.small{ flex:none; }
+/* v0.4 bestiary headers */
+.bhead{margin:14px 0 4px;border-bottom:1px solid rgba(255,255,255,0.15);padding-bottom:3px}
+.bfam{margin:8px 0 3px;font-weight:bold;color:#cfe3ff;font-size:0.92em;letter-spacing:0.03em}
 </style>
 </head>
 <body data-mode="title">
@@ -221,7 +224,7 @@ ul.news{ text-align:left; padding-left:1.1em; } ul.news li{ margin:4px 0; }
 // ---- 00_core.js ----
 // Shards of Solmara — core helpers
 const GAME_TITLE='Shards of Solmara';
-const GAME_VERSION='0.3.0';
+const GAME_VERSION='0.4.0';
 const PREFIX='sos_';
 let G=null;      // the game state (saved)
 let B=null;      // the current battle (not saved)
@@ -1875,7 +1878,7 @@ function openHelp(){ panel('❓ How to play',`<h3>Goal</h3><p>Recover the four S
 
 // ---- 11_save.js ----
 // ---------------- saves: autosave, 3 slots, export/import, migration ----------------
-const SAVE_VERSION=4;
+const SAVE_VERSION=5;
 const SLOT_KEY=i=>PREFIX+'slot'+i, AUTO_KEY=PREFIX+'auto';
 function serialize(){ const keep=JSON.parse(JSON.stringify(G,(k,v)=>k.startsWith('_')?undefined:v)); keep.v=SAVE_VERSION; keep.game=GAME_VERSION; keep.ts=Date.now(); for(const k of TRANSIENT_KEYS) delete keep[k]; if(!['world','town','dungeon'].includes(keep.mode)) keep.mode='world'; return keep; }
 // runtime-only flags (input locks etc.) must never be saved or restored: a save taken mid-step once kept busy=true and froze the party
@@ -1901,6 +1904,8 @@ const MIGRATIONS={
    const T=p=>p&&p.x!=null?{x:p.x*2+24,y:p.y*2+14}:p; s.pos=T(s.pos); s.cont='main'; s.deep=s.deep||{};
    for(const did of ['mine','archive','spire','citadel']){ if(s.dun&&(s.dun[did+'1'])) s.deep[did]=1; else if(s.dun&&s.dun[did+'0']) s.deep[did]=0; }
    s.wseen=''; s._revealFrom=1; s.v=3; return s; },
+ 4:s=>{ // v0.4: continents. Old saves are on Solmara; fog for the other lands starts empty
+   if(!s.cont) s.cont='main'; if(!s.wseenC||typeof s.wseenC!=='object') s.wseenC={}; s.v=5; return s; },
 };
 function migrate(s){ let v=s.v||0; let n=0; while(v<SAVE_VERSION&&MIGRATIONS[v]&&n<20){ s=MIGRATIONS[v](s); v=s.v; n++; } return s; }
 function validate(s){ for(const k of TRANSIENT_KEYS) delete s[k]; if(!['world','town','dungeon'].includes(s.mode)) s.mode='world'; if(!s.chars||!s.chars.hero) throw new Error('save has no hero');
@@ -2080,7 +2085,7 @@ window.addEventListener('load',boot);
 
 // ---- 16_gfx.js ----
 // ---------------- v0.2 graphics: painted assets, raycast dungeons, 32px overworld ----------------
-const ASSETS=["bg_arena","bg_cave","bg_coast","bg_crystal","bg_desert","bg_fields","bg_isle","bg_star","bg_water","en_archguard","en_beetle","en_bookwyrm","en_cavebat","en_chimera","en_clerk","en_crab","en_gel","en_gladiator","en_glassgolem","en_harpy","en_inkling","en_ironmaw","en_jackal","en_kobold","en_newt","en_nulleye","en_revenant","en_scarab","en_scholar","en_shardknight","en_sprite","en_thornrat","en_toad","en_veyl","en_veyl2","en_voidhound","en_warden","en_wisp","en_witch","en_wraith","en_wurm","fl_archive","fl_citadel","fl_mine","fl_spire","in_armor","in_inn","in_item","in_temple","in_weapon","ow_bush0","ow_bush1","ow_bush2","ow_cactus","ow_cry0","ow_cry1","ow_cry2","ow_crys0","ow_crys1","ow_dead0","ow_dead1","ow_dun_archive","ow_dun_barrow","ow_dun_citadel","ow_dun_deepwell","ow_dun_ember","ow_dun_grotto","ow_dun_mine","ow_dun_sinkhole","ow_dun_spire","ow_dun_thicket","ow_dun_wolfden","ow_flow0","ow_gate","ow_lily0","ow_mtn0","ow_mtn1","ow_mtn2","ow_mtn3","ow_oak0","ow_oak1","ow_oak2","ow_oak3","ow_palm0","ow_palm1","ow_pine0","ow_pine1","ow_pine2","ow_pine3","ow_reed0","ow_reed1","ow_reed2","ow_rock0","ow_rock1","ow_rock2","ow_rock3","ow_shrine","ow_town_brindle","ow_town_corlan","ow_town_kessrin","ow_town_mirelow","ow_town_ostry","ow_town_qadir","ow_town_sulani","ow_town_vessa","ow_volc0","ow_volc1","pt_beggar","pt_brannoc","pt_dace","pt_harrow","pt_hero1","pt_hero2","pt_hero3","pt_hero4","pt_hero5","pt_hero6","pt_hesk","pt_ilun","pt_kaz","pt_maren","pt_marta","pt_merchant","pt_nell","pt_odo","pt_oriel","pt_orrin","pt_pell","pt_pitmaster","pt_sahra","pt_tamsin","pt_tolli","pt_vex","pt_veyl","pt_ysolde","title","town_brindle","town_corlan","town_kessrin","town_mirelow","town_ostry","town_qadir","town_sulani","town_vessa","tx_archive","tx_citadel","tx_door","tx_mine","tx_spire"];
+const ASSETS=["bg_arena","bg_cave","bg_coast","bg_crystal","bg_desert","bg_fields","bg_icecave","bg_isle","bg_jungle","bg_snow","bg_star","bg_temple","bg_water","en_archguard","en_beetle","en_bloomqueen","en_bookwyrm","en_cavebat","en_chimera","en_clerk","en_crab","en_dartfrog","en_frostwisp","en_frozenknight","en_gel","en_gladiator","en_glassgolem","en_harpy","en_inkling","en_ironmaw","en_jackal","en_jadesentinel","en_jaguar","en_kobold","en_mantis","en_newt","en_nulleye","en_python","en_revenant","en_rimehag","en_rimewolf","en_scarab","en_scholar","en_shardknight","en_skaldrun","en_sporecap","en_sprite","en_thornrat","en_toad","en_veyl","en_veyl2","en_vinestalker","en_voidhound","en_walrok","en_warden","en_wisp","en_witch","en_wraith","en_wurm","en_yeti","fl_archive","fl_citadel","fl_mine","fl_rime","fl_spire","fl_temple","in_armor","in_circle","in_inn","in_item","in_ship","in_temple","in_weapon","ow_bush0","ow_bush1","ow_bush2","ow_cactus","ow_cry0","ow_cry1","ow_cry2","ow_crys0","ow_crys1","ow_dead0","ow_dead1","ow_dun_archive","ow_dun_barrow","ow_dun_bloomtemple","ow_dun_citadel","ow_dun_deepwell","ow_dun_ember","ow_dun_grotto","ow_dun_mine","ow_dun_rimeheart","ow_dun_sinkhole","ow_dun_spire","ow_dun_thicket","ow_dun_wolfden","ow_flow0","ow_gate","ow_lily0","ow_mtn0","ow_mtn1","ow_mtn2","ow_mtn3","ow_oak0","ow_oak1","ow_oak2","ow_oak3","ow_palm0","ow_palm1","ow_pine0","ow_pine1","ow_pine2","ow_pine3","ow_reed0","ow_reed1","ow_reed2","ow_rock0","ow_rock1","ow_rock2","ow_rock3","ow_shrine","ow_shrine_circle","ow_town_brindle","ow_town_corlan","ow_town_hvitmark","ow_town_kessrin","ow_town_mirelow","ow_town_mossgate","ow_town_ostry","ow_town_qadir","ow_town_skarnhold","ow_town_sulani","ow_town_sunroot","ow_town_vessa","ow_volc0","ow_volc1","pt_beggar","pt_brannoc","pt_dace","pt_harrow","pt_hero1","pt_hero2","pt_hero3","pt_hero4","pt_hero5","pt_hero6","pt_hesk","pt_ilun","pt_kaz","pt_maren","pt_marta","pt_merchant","pt_nell","pt_odo","pt_oriel","pt_orrin","pt_pell","pt_pitmaster","pt_sahra","pt_tamsin","pt_tolli","pt_vex","pt_veyl","pt_ysolde","title","town_brindle","town_corlan","town_hvitmark","town_kessrin","town_mirelow","town_mossgate","town_ostry","town_qadir","town_skarnhold","town_sulani","town_sunroot","town_vessa","tx_archive","tx_citadel","tx_door","tx_mine","tx_rime","tx_spire","tx_temple"];
 const IMG={}; let ASSETS_DONE=false;
 function loadImg(n){ return new Promise(r=>{ if(IMG[n]) return r(IMG[n]); const im=new Image(); im.decoding='async'; im.onload=()=>{ IMG[n]=im; r(im); }; im.onerror=()=>r(null); im.src='assets/'+n+'.webp'; }); }
 // critical art first (title + portraits), then the rest in the background. Every drawer falls back to procedural art.
@@ -2504,9 +2509,9 @@ const WCOL={'~':'#2458b8','.':'#5cb048','f':'#2e7a30','h':'#8cbc58','^':'#8a8a9a
 function openAutomap(){ openMapViewer(G.mode==='dungeon'?{kind:'dun',did:G.dpos.did,fi:G.dpos.fi}:{kind:'world'}); }
 function openWorldMap(){ openMapViewer({kind:'world'}); }
 function openMapViewer(view){ const V={...view,z:1,cx:null,cy:null};
-  const title=()=>V.kind==='world'?'🗺 World of Solmara':`🗺 ${DUNGEONS[V.did].name}`;
+  const title=()=>V.kind==='world'?'🗺 '+(typeof contName==='function'?contName():'World of Solmara'):`🗺 ${DUNGEONS[V.did].name}`;
   const tabs=()=>{ if(V.kind!=='dun') return ''; const D=DUNGEONS[V.did]; return `<div class="maptabs">${D.floors.map((f,i)=>{ const been=G.dun&&G.dun[V.did+i]; return `<button class="btn small ${i===V.fi?'primary':''}" data-fl="${i}" ${been?'':'disabled'}>B${i+1}</button>`; }).join('')}</div>`; };
-  const info=()=>{ if(V.kind==='world'){ const a=wsArr(); let s=0,l=0; for(let i=0;i<a.length;i++){ if(WMAP_flat()[i]!=='~'){ l++; if(a[i]) s++; } } const towns=visitedTowns().length; return `Explored ${Math.round(s*100/l)}% of the main continent · towns visited ${towns}/${Object.keys(TOWNS).length} · ${REGIONS[wRegion(G.pos.x,G.pos.y)].name}`; }
+  const info=()=>{ if(V.kind==='world'){ const a=wsArr(); let s=0,l=0; for(let i=0;i<a.length;i++){ if(WMAP_flat()[i]!=='~'){ l++; if(a[i]) s++; } } const towns=visitedTowns().length; const here=Object.keys(TOWNS).filter(id=>(TOWNS[id].cont||'main')===(G.cont||'main')); return `Explored ${Math.round(s*100/l)}% of ${typeof contName==='function'?contName():'the main continent'} · towns visited here ${here.filter(id=>G.flags['visited_'+id]).length}/${here.length} · ${(REGIONS[wRegion(G.pos.x,G.pos.y)]||{name:''}).name}`; }
     const S=dunStats(V.did,V.fi); const fl=buildFloor(V.did,V.fi); return `${fl.name} (B${V.fi+1}, ${fl.W}×${fl.H}) · explored <b>${S.pct}%</b>`; };
   const p=panel(title(),`${tabs()}<div class="mapview"><canvas id="mapcv"></canvas></div><div class="maptools"><button class="btn" id="mz-out" aria-label="Zoom out">➖</button><button class="btn" id="mz-in" aria-label="Zoom in">➕</button><button class="btn" id="mz-me" aria-label="Centre on me">🎯</button>${G.mode==='dungeon'?'<button class="btn" id="mz-tr">🌀 Travel</button>':''}${G.mode!=='dungeon'?'<button class="btn" id="mz-tr">🪽 Travel</button>':''}</div>
     <p class="mapinfo" id="mapinfo">${info()}</p><div class="legend" id="maplegend"></div><p class="dim">Drag with one finger to look around. Only places you have seen are drawn.</p>`);
@@ -2561,7 +2566,7 @@ const OW_BEACH={1:13,2:13,3:13,4:13,5:15,6:13,7:15,8:13,9:16,10:15,11:15,12:16};
 function owPrep(){ if(OWV.cls) return; const N=WW*WH; const C=new Uint8Array(N), R=new Array(N);
   const grassOf={fields:1,greywold:2,southfold:3,coast:4,fen:5,cinder:10,desert:8,glass:9,isle:12};
   for(let y=0;y<WH;y++) for(let x=0;x<WW;x++){ const t=wTile(x,y), reg=wRegion(x,y), i=y*WW+x; R[i]=reg; let c;
-    if(t==='~'||t==='b'||t==='k') c=0; else if(t==='a') c=10; else if(t==='s') c=11; else if(t==='i') c=12;
+    if(t==='~'||t==='b'||t==='k') c=0; else if(typeof owClsV4==='function'&&(c=owClsV4(t,reg))){ } else if(t==='a') c=10; else if(t==='s') c=11; else if(t==='i') c=12;
     else if(t==='d'||t==='c') c=reg==='glass'?9:reg==='cinder'?15:8; else if(t==='^') c=reg==='cinder'?10:7;
     else if(t==='f') c=(reg==='desert'||reg==='glass')?grassOf[reg]:(reg==='cinder'?10:6);
     else c=grassOf[reg]||1;
@@ -2597,12 +2602,12 @@ function owTextures(){ OWV.tex={}; OWV.avg={};
       let li=n<0.3?0:n<0.55?1:n<0.78?2:3; if(cls===7&&pnoise(x/8,y/4,8,77)>0.78) li=0; put(x,y,pal[li]); }
     // texture marks
     const dk=pal[0].map(v=>Math.max(0,v-26)), lt=pal[3].map(v=>Math.min(255,v+18));
-    if(cls<=6){ for(let i=0;i<70;i++){ const x=R()*S|0, y=R()*S|0; put(x,y,dk); put(x,y+1,dk); put(x+1,y-1,pal[0]); }
+    if(cls<=6||cls===21||cls===22||cls===23){ for(let i=0;i<70;i++){ const x=R()*S|0, y=R()*S|0; put(x,y,dk); put(x,y+1,dk); put(x+1,y-1,pal[0]); }
       for(let i=0;i<40;i++){ const x=R()*S|0, y=R()*S|0; put(x,y,lt); put(x+1,y,pal[3]); } }
     else if(cls===7||cls===15){ for(let i=0;i<14;i++){ let x=R()*S|0, y=R()*S|0; for(let j=0;j<6;j++){ put(x,y,dk); x+=R()<0.5?1:0; y+=1; } } for(let i=0;i<40;i++) put(R()*S|0,R()*S|0,lt); }
     else if(cls===10){ for(let i=0;i<22;i++) put(R()*S|0,R()*S|0,[120,108,98]); for(let i=0;i<10;i++) put(R()*S|0,R()*S|0,[255,120,40]); }
     else if(cls===11){ for(let i=0;i<8;i++){ const cx=R()*S, cy=R()*S, r=2+R()*3; for(let y=-r;y<=r;y++) for(let x=-r*1.6;x<=r*1.6;x++) if(x*x/2.56+y*y<=r*r) put(cx+x|0,cy+y|0,(y<-r+1.5)?[70,96,80]:[34,58,56]); } for(let i=0;i<50;i++) put(R()*S|0,R()*S|0,dk); }
-    else if(cls===9||cls===12||cls===16){ for(let i=0;i<30;i++) put(R()*S|0,R()*S|0,[250,245,255]); }
+    else if(cls===9||cls===12||cls===16||cls===17||cls===18||cls===19){ for(let i=0;i<(cls===19?18:30);i++) put(R()*S|0,R()*S|0,[250,252,255]); if(cls===19) for(let i=0;i<10;i++){ let x=R()*S|0, y=R()*S|0; for(let j=0;j<5;j++){ put(x,y,pal[0]); x+=1; y+=R()<0.5?1:0; } } }
     else { for(let i=0;i<40;i++) put(R()*S|0,R()*S|0,dk); for(let i=0;i<30;i++) put(R()*S|0,R()*S|0,lt); }
     for(let i=0;i<S*S;i++){ sr+=d[i]&255; sg+=(d[i]>>8)&255; sb+=(d[i]>>16)&255; }
     OWV.tex[cls]=d; OWV.avg[cls]=[sr/S/S,sg/S/S,sb/S/S]; } }
@@ -2613,7 +2618,7 @@ function owImg(n){ return IMG['ow_'+n]||null; }
 function owTint(n,col,a){ const key=n+col+a; if(OWS[key]) return OWS[key]; const im=owImg(n); if(!im) return null; const cv=mkCanvas(im.width,im.height), x=cv.getContext('2d'); x.drawImage(im,0,0);
   x.globalCompositeOperation='source-atop'; x.globalAlpha=a; x.fillStyle=col; x.fillRect(0,0,cv.width,cv.height); OWS[key]=cv; return cv; }
 function owHill(kind){ const key='hill'+kind; if(OWS[key]) return OWS[key]; const W=56,H=30, cv=mkCanvas(W,H), x=cv.getContext('2d');
-  const pal={grass:['#3c7e34','#5aa646','#7cc25a','#a2da78'],dry:['#6a8a34','#86a446','#a2bc5a','#c4d47a'],grey:['#2e6a3c','#428a4e','#5aa060','#7ab87a'],sand:['#b88a4c','#d4a868','#e8c488','#f8deae'],glass:['#8a78aa','#a898c4','#c4b6dc','#e2d8f2'],ash:['#3a2c26','#4e3c32','#66503e','#7c6450'],isle:['#4a3c62','#5e4e7a','#76669a','#9686b6']}[kind]||['#3c7e34','#5aa646','#7cc25a','#a2da78'];
+  const pal={grass:['#3c7e34','#5aa646','#7cc25a','#a2da78'],dry:['#6a8a34','#86a446','#a2bc5a','#c4d47a'],grey:['#2e6a3c','#428a4e','#5aa060','#7ab87a'],sand:['#b88a4c','#d4a868','#e8c488','#f8deae'],glass:['#8a78aa','#a898c4','#c4b6dc','#e2d8f2'],ash:['#3a2c26','#4e3c32','#66503e','#7c6450'],isle:['#4a3c62','#5e4e7a','#76669a','#9686b6'],snow:['#8a9cb2','#b0c0d2','#d4e0ec','#f6faff'],jungle:['#164a1e','#22622a','#348038','#4e9a4a']}[kind]||['#3c7e34','#5aa646','#7cc25a','#a2da78'];
   x.fillStyle='rgba(0,0,0,0.18)'; x.beginPath(); x.ellipse(W/2+3,H-5,W/2-3,6,0,0,7); x.fill();
   const g=x.createLinearGradient(8,4,W-6,H); g.addColorStop(0,pal[3]); g.addColorStop(0.45,pal[2]); g.addColorStop(0.8,pal[1]); g.addColorStop(1,pal[0]);
   x.fillStyle=pal[0]; x.beginPath(); x.ellipse(W/2,H-7,W/2-2,H-9,0,Math.PI,0); x.lineTo(W-2,H-6); x.lineTo(2,H-6); x.fill();
@@ -2663,7 +2668,7 @@ function owBake(cx,cy){ owPrep(); const S=OWV.SZ, X0=cx*S, Y0=cy*S; const cv=mkC
     for(let j=0;j<2;j++) for(let i=0;i<2;i++){ const col=T[((wpy+j)&63)*64+((wpx+i)&63)]; const r=Math.min(255,(col&255)*m), g=Math.min(255,((col>>8)&255)*m), b=Math.min(255,((col>>16)&255)*m);
       d[o+j*S+i]=((255<<24)|(b<<16)|(g<<8)|r)>>>0; } }
   // ledges: grass over sand/shore and land over water get a darker lip, like hand-drawn tiles
-  const high=c=>c>=1&&c<=6||c===11; const lip=(o,f)=>{ for(const k of [o,o+1]){ const col=d[k]; d[k]=((255<<24)|((((col>>16)&255)*f)<<16)|((((col>>8)&255)*f)<<8)|((col&255)*f))>>>0; } };
+  const high=c=>c>=1&&c<=6||c===11||c===17||c===18||c===21||c===22; const lip=(o,f)=>{ for(const k of [o,o+1]){ const col=d[k]; d[k]=((255<<24)|((((col>>16)&255)*f)<<16)|((((col>>8)&255)*f)<<8)|((col&255)*f))>>>0; } };
   for(let by=0;by<B-1;by++) for(let bx=0;bx<B;bx++){ const c=blk[by*B+bx], cb=blk[(by+1)*B+bx]; if(!c||c===cb) continue; const o=(by*2+1)*S+bx*2;
     if(cb===0){ const col=[120,84,52]; d[o]=d[o+1]=((255<<24)|(col[2]<<16)|(col[1]<<8)|col[0])>>>0; lip(o-S,0.8); }
     else if(high(c)&&!high(cb)) { lip(o,0.72); } else if(c===6&&cb!==6) lip(o,0.8); }
@@ -2675,7 +2680,7 @@ function owBake(cx,cy){ owPrep(); const S=OWV.SZ, X0=cx*S, Y0=cy*S; const cv=mkC
 
 // flat ground details: flowers, tufts, pebbles, pools, lava cracks
 function owDecals(x,tx0,ty0){ for(let ty=ty0-1;ty<ty0+OWV.CH+1;ty++) for(let tx=tx0-1;tx<tx0+OWV.CH+1;tx++){ const t=wTile(tx,ty), c=owCls(tx,ty); if(!c) continue; const X=tx*32, Y=ty*32; const h=(s)=>_oh(tx,ty,s);
-    if(c<=5&&(t==='.'||t==='h'||t==='f')){ const nt=1+Math.floor(h(1)*3); x.fillStyle=shade(OW_PAL[c][0],0.8);
+    if((c<=5||c===21)&&(t==='.'||t==='h'||t==='f')){ const nt=1+Math.floor(h(1)*3); x.fillStyle=shade(OW_PAL[c][0],0.8);
       for(let i=0;i<nt;i++){ const ax=X+h(10+i)*30, ay=Y+h(20+i)*30; x.fillRect(ax,ay,1.4,3); x.fillRect(ax+2,ay-1,1.4,4); x.fillRect(ax+4,ay+0.5,1.4,2.5); }
       const fl=(c===1||c===3||c===4)?0.45:c===2?0.15:0.2; if(t==='.'&&h(2)<fl){ const cols=[['#fff8f0','#f8e060'],['#f8d838','#c88a18'],['#f8a0c8','#fff0a0'],['#a8c8ff','#fff']][Math.floor(h(3)*4)]; const n=3+Math.floor(h(4)*5);
         for(let i=0;i<n;i++){ const ax=X+4+h(30+i)*24, ay=Y+4+h(40+i)*24; x.fillStyle='rgba(0,40,0,0.35)'; x.fillRect(ax,ay+1,3,2); x.fillStyle=cols[0]; x.fillRect(ax,ay,2.2,2.2); x.fillStyle=cols[1]; x.fillRect(ax+0.6,ay+0.6,1,1); } }
@@ -2721,6 +2726,7 @@ function owObjects(x,tx0,ty0){ const L=[];
     if(t==='f'){ const edge=['.','d','~','s','a','h','='].filter(k=>[[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>wTile(tx+a,ty+b)===k)).length>0;
       const spots=[[0.27,0.42],[0.74,0.5],[0.5,0.95],[0.05,0.85],[0.95,0.12]]; const n=edge?3:5;
       for(let i=0;i<n;i++){ const sx=X+(spots[i][0]+(h(80+i)-0.5)*0.22)*32, sy=Y+(spots[i][1]+(h(90+i)-0.5)*0.18)*32; const r=h(100+i); let nm, sz;
+        const v4=typeof owTreeV4==='function'?owTreeV4(reg,r,h(110+i),tx,ty):null; if(v4){ const sz=v4.sz*(0.85+h(120+i)*0.3); L.push({im:v4.im,cx:sx,base:sy,w:sz,h:sz*v4.im.height/v4.im.width,sh:sz*0.36}); continue; }
         if(reg==='greywold') nm=r<0.88?'pine'+Math.floor(h(110+i)*4):'oak'+Math.floor(h(110+i)*4);
         else if(reg==='desert'||reg==='glass') nm=reg==='glass'?'cry'+Math.floor(h(110+i)*3):'palm'+Math.floor(h(110+i)*2);
         else if(reg==='cinder') nm='dead'+Math.floor(h(110+i)*2);
@@ -2733,19 +2739,22 @@ function owObjects(x,tx0,ty0){ const L=[];
       const big=anc(0,0); if(!big&&(anc(-1,0)||anc(1,0)||anc(0,-1)||anc(-1,-1)||anc(1,-1))) continue;
       const reach=big?28:14; const wl=16+(M(-1,0)?reach:2), wr=16+(M(1,0)?reach:2); const sc=0.92+h(3)*0.2; const w=(wl+wr)*sc, sx=X+16+(wr-wl)/2+(h(1)-0.5)*5;
       const sy=(big&&M(0,1))?Y+50+(h(2)-0.5)*6:Y+30+(h(2)-0.5)*4; let im; const v=Math.floor(h(5)*4);
-      if(reg==='cinder') im=h(4)<0.4?owImg('volc'+(v%2)):owTint('mtn'+v,'#3a1a10',0.45);
+      if(typeof owMtnV4==='function'&&(im=owMtnV4(reg,v,h(4)))){ }
+      else if(reg==='cinder') im=h(4)<0.4?owImg('volc'+(v%2)):owTint('mtn'+v,'#3a1a10',0.45);
       else if(reg==='glass') im=h(4)<0.5?owImg('crys'+(v%2)):owTint('mtn'+v,'#8a70c0',0.28);
       else if(reg==='desert') im=owTint('mtn'+v,'#c08040',0.28);
       else im=owImg('mtn'+v);
       if(im){ let hh=w*im.height/im.width*0.8; if(!M(0,-1)) hh=Math.min(hh,big?62:44); L.push({im,cx:sx,base:sy,w,h:hh,sh:w*0.4}); } }
-    else if(t==='h'){ const kind=reg==='desert'?'sand':reg==='glass'?'glass':reg==='cinder'?'ash':reg==='isle'?'isle':reg==='southfold'?'dry':reg==='greywold'?'grey':'grass'; const im=owHill(kind);
+    else if(t==='h'){ const kind=FROST_REG[reg]?'snow':VERD_REG[reg]?'jungle':reg==='desert'?'sand':reg==='glass'?'glass':reg==='cinder'?'ash':reg==='isle'?'isle':reg==='southfold'?'dry':reg==='greywold'?'grey':'grass'; const im=owHill(kind);
       { const w=36+h(9)*16; L.push({im,cx:X+6+h(1)*20,base:Y+18+h(2)*12,w,h:w*im.height/im.width}); } if(h(3)<0.3){ const w=24+h(10)*8; L.push({im,cx:X+4+h(4)*24,base:Y+8+h(5)*6,w,h:w*im.height/im.width}); }
       if(h(6)<0.25&&kind==='grass') add('rock'+Math.floor(h(7)*4),X+8+h(8)*16,Y+30,14,{sh:5}); }
     else if(t==='c'){ if(reg==='glass') add('cry'+Math.floor(h(1)*3),X+16,Y+28,24,{sh:7}); else { add('cactus',X+10+h(2)*12,Y+28,22,{sh:7}); if(h(3)<0.5) add('cactus',X+4+h(4)*24,Y+14,16,{sh:5}); } }
+    else if(t==='s'&&FROST_REG[reg]){ if(h(1)<0.18) add('rock'+Math.floor(h(2)*4),X+8+h(3)*16,Y+18+h(4)*10,12,{sh:4}); }
     else if(t==='s'){ const n=h(1)<0.45?0:h(1)<0.85?1:2; for(let i=0;i<n;i++) add('reed'+Math.floor(h(2+i)*3),X+4+h(10+i)*24,Y+10+h(20+i)*22,18+h(30+i)*6); if(h(40)<0.25) add('lily0',X+16,Y+18,12); if(h(41)<0.08) add('dead'+Math.floor(h(42)*2),X+16,Y+26,34,{sh:12}); }
     else if(t==='a'){ if(h(1)<0.12) add('rock'+Math.floor(h(2)*4),X+8+h(3)*16,Y+20+h(4)*10,16,{sh:6}); if(h(5)<0.05) add('dead'+Math.floor(h(6)*2),X+16,Y+28,32,{sh:10}); }
     else if(t==='i'){ if(h(1)<0.22) add('cry'+Math.floor(h(2)*3),X+8+h(3)*16,Y+20+h(4)*10,20,{sh:6}); }
     else if(t==='d'){ if(reg==='glass'){ if(h(1)<0.2) add('cry'+Math.floor(h(2)*3),X+8+h(3)*16,Y+18+h(4)*12,18,{sh:5}); } else if(h(1)<0.05) add('rock'+Math.floor(h(2)*4),X+8+h(3)*16,Y+20+h(4)*10,14,{sh:5}); }
+    else if(t==='.'&&typeof owPlainV4==='function'&&owPlainV4(reg,add,L,X,Y,h)){ }
     else if(t==='.'){ const r=h(1); if(reg==='cinder'||reg==='desert'||reg==='glass'||reg==='isle') continue;
       if(r<0.045) add('bush'+Math.floor(h(2)*3),X+8+h(3)*16,Y+14+h(4)*14,18,{sh:7});
       else if(r<0.07) add('flow0',X+8+h(3)*16,Y+14+h(4)*14,16);
@@ -2820,7 +2829,7 @@ function drawWorld(x){ owPrep(); const W=x.canvas.width,H=x.canvas.height; const
     if(f.type==='dungeon'){ const D=DUNGEONS[f.id]||{}; const nm=OW_DUNSPR[f.id]||OW_DUNSPR[D.look]||'mine'; const im=owImg('dun_'+nm); const w=ts*(f.id==='citadel'||f.id==='spire'?2.9:2.6);
       if(im){ const h=w*im.height/im.width; const sc=f.id==='spire'?0.62:1; x.fillStyle='rgba(0,0,0,0.22)'; x.beginPath(); x.ellipse(cxs+2*z,cys+ts*0.45,w*0.4*sc,ts*0.36,0,0,7); x.fill(); x.drawImage(im,cxs-w*sc/2,cys+ts*0.7-h*sc,w*sc,h*sc); if(f.id==='ember') smoke.push([cxs,cys+ts*0.7-h*0.75,1]); }
       else drawFeatFallback(x,f,ox+f.x*ts,oy+f.y*ts,ts); continue; }
-    if(f.type==='shrine'){ const im=owImg('shrine'); if(im){ const w=ts*1.8, h=w*im.height/im.width; x.drawImage(im,cxs-w/2,cys+ts*0.62-h,w,h); const a=0.4+0.3*Math.sin(t/400); x.globalAlpha=a; x.globalCompositeOperation='lighter'; x.drawImage(owGlow(20,'rgba(140,230,255,0.9)'),cxs-ts*0.7,cys-h*0.55,ts*1.4,ts*1.4); x.globalCompositeOperation='source-over'; x.globalAlpha=1; } else drawFeatFallback(x,f,ox+f.x*ts,oy+f.y*ts,ts); continue; }
+    if(f.type==='shrine'||f.type==='circle'){ const im=owImg(f.type==='circle'?'shrine_circle':'shrine'); if(im){ const w=ts*1.8, h=w*im.height/im.width; x.drawImage(im,cxs-w/2,cys+ts*0.62-h,w,h); const a=0.4+0.3*Math.sin(t/400); x.globalAlpha=a; x.globalCompositeOperation='lighter'; x.drawImage(owGlow(20,'rgba(140,230,255,0.9)'),cxs-ts*0.7,cys-h*0.55,ts*1.4,ts*1.4); x.globalCompositeOperation='source-over'; x.globalAlpha=1; } else drawFeatFallback(x,f,ox+f.x*ts,oy+f.y*ts,ts); continue; }
     if(f.type==='sign'){ const im=owSign(); const w=ts*1.15, h=w*im.height/im.width; x.drawImage(im,cxs-w/2,cys+ts*0.55-h,w,h); continue; }
     drawFeatFallback(x,f,ox+f.x*ts,oy+f.y*ts,ts); }
   // bridge barricade while the mine is unfinished
@@ -2841,7 +2850,7 @@ function drawWorld(x){ owPrep(); const W=x.canvas.width,H=x.canvas.height; const
   if(!VIEW.vig2||VIEW.vig2.width!==W){ VIEW.vig2=mkCanvas(W,H); const v=VIEW.vig2.getContext('2d'); const g=v.createRadialGradient(W/2,H/2,H*0.42,W/2,H/2,H*0.85); g.addColorStop(0,'rgba(0,0,20,0)'); g.addColorStop(1,'rgba(0,0,20,0.26)'); v.fillStyle=g; v.fillRect(0,0,W,H); }
   x.drawImage(VIEW.vig2,0,0);
   owPrebake(c0,c1,r0,r1); }
-const OW_DUNSPR={mine:'mine',archive:'archive',spire:'spire',citadel:'citadel',thicket:'thicket',wolfden:'wolfden',barrow:'barrow',grotto:'grotto',sinkhole:'sinkhole',ember:'ember',deepwell:'deepwell'};
+const OW_DUNSPR={rimeheart:'rimeheart',bloomtemple:'bloomtemple',mine:'mine',archive:'archive',spire:'spire',citadel:'citadel',thicket:'thicket',wolfden:'wolfden',barrow:'barrow',grotto:'grotto',sinkhole:'sinkhole',ember:'ember',deepwell:'deepwell'};
 function drawFeatFallback(x,f,sx,sy,s){ const im=feat32(f); if(!im) return; const S=s*1.5; x.drawImage(im,Math.round(sx+s/2-S/2),Math.round(sy+s-S*0.95),Math.round(S),Math.round(S)); }
 function owBirds(x,W,H,t,ox,oy,z){ const cyc=16000; for(let fl=0;fl<2;fl++){ const T=(t+fl*7300)%cyc, n=Math.floor((t+fl*7300)/cyc); if(T>9000) continue; const k=T/9000; const R=seeded(n*31+fl*7+5); const y0=H*(0.15+R()*0.6), dirR=R()<0.5; const vy=(R()-0.5)*H*0.4;
     const bx=dirR?-60+k*(W+120):W+60-k*(W+120), by=y0+vy*k; const cnt=3+Math.floor(R()*3);
@@ -2864,15 +2873,15 @@ function owMapImage(){ if(OWV.mapImg&&OWV.mapFull) return OWV.mapImg; owPrep(); 
   // roads
   x.strokeStyle='#c8a46a'; x.lineWidth=1.6; x.lineCap='round'; for(let y=0;y<WH;y++) for(let xx=0;xx<WW;xx++){ const t=wTile(xx,y); if(t!=='='&&t!=='b'&&t!=='G') continue; for(const [a,b2] of [[1,0],[0,1]]){ const t2=wTile(xx+a,y+b2); if('=bGTD'.includes(t2)){ x.strokeStyle=(t==='b'||t2==='b')?'#7a4a22':'#c8a46a'; x.beginPath(); x.moveTo(xx*M+3,y*M+3); x.lineTo((xx+a)*M+3,(y+b2)*M+3); x.stroke(); } } }
   const L=[]; for(let y=0;y<WH;y++) for(let xx=0;xx<WW;xx++){ const t=wTile(xx,y), reg=owReg(xx,y), h=s=>_oh(xx,y,s);
-    if(t==='f'){ for(let i=0;i<2;i++){ const nm=reg==='greywold'?'pine'+(i+xx)%4:reg==='desert'?'palm'+i:reg==='glass'?'cry'+i:reg==='cinder'||(reg==='fen'&&i)?'dead'+i:'oak'+((xx+y+i)%4); L.push([nm,xx*M+1.5+i*3+h(1)*1.5,y*M+3+i*3,nm[0]==='c'?5:7]); } }
+    if(t==='f'){ for(let i=0;i<2;i++){ const nm=FROST_REG[reg]?'pine'+(i+xx)%4:VERD_REG[reg]?((xx+y+i)%3?'palm'+i:'oak'+((xx+i)%4)):reg==='greywold'?'pine'+(i+xx)%4:reg==='desert'?'palm'+i:reg==='glass'?'cry'+i:reg==='cinder'||(reg==='fen'&&i)?'dead'+i:'oak'+((xx+y+i)%4); L.push([nm,xx*M+1.5+i*3+h(1)*1.5,y*M+3+i*3,nm[0]==='c'?5:7]); } }
     else if(t==='^'){ if(!(y%2===0&&(xx+(y>>1))%2===0)) continue; const nm=reg==='cinder'?(h(4)<0.4?'volc'+(xx%2):'mtn'+(xx%4)):reg==='glass'&&h(4)<0.5?'crys'+(xx%2):'mtn'+(xx%4); L.push([nm,xx*M+3,y*M+10,16]); }
     else if(t==='c') L.push([reg==='glass'?'cry0':'cactus',xx*M+3,y*M+5,5]); }
-  L.sort((a,b)=>a[2]-b[2]); for(const [nm,cx,base,w] of L){ const im=nm.startsWith('mtn')&&owReg(Math.floor(cx/M),Math.floor(base/M))==='cinder'?owTint(nm,'#3a1a10',0.45):owImg(nm); if(!im) continue; const h=w*im.height/im.width*(w>=16?0.8:1); x.drawImage(im,cx-w/2,base-h,w,h); }
+  L.sort((a,b)=>a[2]-b[2]); for(const [nm,cx,base,w] of L){ const rg=owReg(Math.floor(cx/M),Math.floor(base/M)); const im=nm.startsWith('mtn')&&rg==='cinder'?owTint(nm,'#3a1a10',0.45):FROST_REG[rg]?owTint(nm,'#eef4ff',nm.startsWith('mtn')?0.4:0.5):VERD_REG[rg]&&nm.startsWith('mtn')?owTint(nm,'#2a5a2a',0.35):owImg(nm); if(!im) continue; const h=w*im.height/im.width*(w>=16?0.8:1); x.drawImage(im,cx-w/2,base-h,w,h); }
   OWV.mapImg=cv; OWV.mapFull=ASSETS_DONE; return cv; }
 function owMapDraw(x,ox,oy,cs,seen){ const img=owMapImage(); const M=6; x.save(); x.imageSmoothingEnabled=true; x.drawImage(img,ox,oy,WW*cs,WH*cs);
   const fog=OWV.fog||(OWV.fog=mkCanvas(WW,WH)); const fx=fog.getContext('2d'); const id=fx.createImageData(WW,WH), fd=new Uint32Array(id.data.buffer); for(let i=0;i<WW*WH;i++) fd[i]=seen[i]?0:0xff0a0505; fx.putImageData(id,0,0);
   x.drawImage(fog,ox,oy,WW*cs,WH*cs); x.restore(); void M; }
-function owMapFeat(x,f,ox,oy,cs){ let im=null, w=0; if(f.type==='town'){ im=owImg('town_'+f.id); w=Math.max(16,cs*(TOWNS[f.id]&&TOWNS[f.id].village?2.4:3)); } else if(f.type==='dungeon'){ const D=DUNGEONS[f.id]||{}; im=owImg('dun_'+(OW_DUNSPR[f.id]||OW_DUNSPR[D.look]||'mine')); w=Math.max(13,cs*2.2); } else if(f.type==='shrine'){ im=owImg('shrine'); w=Math.max(10,cs*1.5); }
+function owMapFeat(x,f,ox,oy,cs){ let im=null, w=0; if(f.type==='town'){ im=owImg('town_'+f.id); w=Math.max(16,cs*(TOWNS[f.id]&&TOWNS[f.id].village?2.4:3)); } else if(f.type==='dungeon'){ const D=DUNGEONS[f.id]||{}; im=owImg('dun_'+(OW_DUNSPR[f.id]||OW_DUNSPR[D.look]||'mine')); w=Math.max(13,cs*2.2); } else if(f.type==='shrine'||f.type==='circle'){ im=owImg(f.type==='circle'?'shrine_circle':'shrine'); w=Math.max(10,cs*1.5); }
   if(!im) return false; const h=w*im.height/im.width; const cx=ox+(f.x+0.5)*cs, cy=oy+(f.y+0.5)*cs; x.save(); x.imageSmoothingEnabled=true; x.shadowColor='rgba(0,0,0,0.8)'; x.shadowBlur=3; x.drawImage(im,cx-w/2,cy+w*0.3-h,w,h); x.restore(); return true; }
 
 // ---- 19_autosave.js ----
@@ -3633,5 +3642,424 @@ function openTree(c,after){ const p=panel('🌳 '+escapeHtml(c.name)+' — skill
 { const cr0=charRow; charRow=function(c,i,active){ const h=cr0(c,i,active); const x=choicesWaiting(c).filter(s=>!s.startsWith('🌳')); return x.length?h.replace('<div class="hpmp">',`<div class="good">${x.join(' · ')}</div><div class="hpmp">`):h; }; }
 // keep critical chance sane at very high levels
 { const kc=cCrit; cCrit=function(c){ return Math.min(0.5,kc(c)); }; }
+
+// ---- 25_v04_continents.js ----
+// =================== v0.4.0: two new continents — the Frost Isles (by ship) and the Verdant Reach (by waystone circle) ===================
+// Every continent shares the 144x112 grid. setContinent() swaps WMAP / WFEAT / fog in place, so all the v0.2 world code keeps working.
+Object.assign(CONTINENTS,{ main:{name:'Solmara',w:WW,h:WH,short:'Solmara'}, frost:{name:'The Frost Isles',w:WW,h:WH,short:'Frost Isles'}, verdant:{name:'The Verdant Reach',w:WW,h:WH,short:'Verdant Reach'} });
+WFEAT.push({x:108,y:84,type:'circle',id:'circle_main',name:'Vessa Waystones'});
+for(const f of WFEAT){ if(f.id==='s_west') f.text='A weathered marker faces the open sea: <i>"Beyond the western waters lie the Frost Isles."</i> Fresh paint below: <i>"Ships sail again — ask at the Vessa harbor."</i>';
+  if(f.id==='pier_east') f.text='An empty eastern pier. A new notice: <i>"Ships for the Frost Isles leave from Vessa\'s harbor. In town, tap ⛵ Harbor."</i>';
+  if(f.id==='pier_north') f.text='The Northwatch pier. A faded notice: <i>"Ships to the far continent of Varn resume when the sun is whole again."</i> Someone has added: <i>"Try Vessa\'s harbor for the Frost Isles."</i>'; }
+let CUR_CONT='main'; const CONT_MAPS={}; const CONT_FEAT={main:WFEAT.slice()};
+function contOf(kind,id){ const o=kind==='town'?TOWNS[id]:DUNGEONS[id]; return (o&&o.cont)||'main'; }
+function contName(c){ return (CONTINENTS[c||CUR_CONT]||CONTINENTS.main).name; }
+// swap the live world tables to continent c (no fog bookkeeping: callers decide)
+function applyContinent(c){ if(!CONTINENTS[c]) c='main'; if(c===CUR_CONT&&WMAP) return false;
+  WFEAT.length=0; for(const f of CONT_FEAT[c]) WFEAT.push(f); for(const k of Object.keys(WFEAT_AT)) delete WFEAT_AT[k];
+  CUR_CONT=c; WMAP=CONT_MAPS[c]||null; if(!WMAP){ if(c==='main') genWorld(); else if(c==='frost') genFrost(); else genVerdant(); CONT_MAPS[c]=WMAP; }
+  OWV.cls=null; OWV.reg=null; OWV.sd=null; OWV.gates=null; OWV.chunks.clear(); OWV.mapImg=null; OWV.mapFull=false; OWV.last=null; OWV.trail=[]; _wflat=null; if(typeof VIEW!=='undefined') VIEW.dirty=true; return true; }
+// move the party to continent c: keep each continent's fog separately
+function switchCont(c){ if(!G) { applyContinent(c); return; } const from=G.cont||'main'; if(from===c&&CUR_CONT===c&&WMAP) return;
+  G.wseenC=G.wseenC||{}; if(G._ws||G.wseen!=null) G.wseenC[from]=G._ws?wsPack(G._ws):(G.wseen||''); 
+  applyContinent(c); G.cont=c; G.wseen=G.wseenC[c]||wsPack(new Uint8Array(WW*WH)); delete G.wseenC[c]; G._ws=null; G._lastReg=null; }
+// main features keep the main map in sync if something asks for main tables while elsewhere
+{ const g0=genWorld; genWorld=function(){ if(CUR_CONT!=='main'){ /* generate main without disturbing the live tables */ const saveF=WFEAT.slice(), saveM=WMAP; WFEAT.length=0; for(const f of CONT_FEAT.main) WFEAT.push(f); const m=g0(); for(const f of WFEAT) if(f.type==='circle') m[f.y][f.x]='Y'; CONT_MAPS.main=m; WFEAT.length=0; for(const f of saveF) WFEAT.push(f); WMAP=saveM; return m; }
+  const m=g0(); for(const f of WFEAT) if(f.type==='circle') m[f.y][f.x]='Y'; CONT_MAPS.main=m; return m; }; }
+
+// ---------- shared map helpers ----------
+function mkGrid(fill){ const m=[]; for(let y=0;y<WH;y++) m.push(new Array(WW).fill(fill)); return m; }
+function gridTools(m){ const inb=(x,y)=>x>=0&&y>=0&&x<WW&&y<WH; const set=(x,y,c)=>{ if(inb(x,y)) m[y][x]=c; }; const get=(x,y)=>inb(x,y)?m[y][x]:'~';
+  const ell=(cx,cy,rx,ry,c,only)=>{ for(let y=Math.floor(cy-ry);y<=Math.ceil(cy+ry);y++) for(let x=Math.floor(cx-rx);x<=Math.ceil(cx+rx);x++){ if(((x-cx)/rx)**2+((y-cy)/ry)**2<=1&&(!only||only(get(x,y)))) set(x,y,c); } };
+  const blob=(cx,cy,rx,ry,c,nz,amp)=>{ for(let y=Math.floor(cy-ry*1.3);y<=Math.ceil(cy+ry*1.3);y++) for(let x=Math.floor(cx-rx*1.3);x<=Math.ceil(cx+rx*1.3);x++){ const d=Math.sqrt(((x-cx)/rx)**2+((y-cy)/ry)**2)+(nz(x,y)-0.5)*amp; if(d<1&&x>2&&y>2&&x<WW-3&&y<WH-3) set(x,y,c); } };
+  const line=(x0,y0,x1,y1,c,w,only)=>{ const n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0))||1; for(let i=0;i<=n;i++){ const x=Math.round(x0+(x1-x0)*i/n), y=Math.round(y0+(y1-y0)*i/n); for(let dy=-w;dy<=w;dy++) for(let dx=-w;dx<=w;dx++) if(!only||only(get(x+dx,y+dy))) set(x+dx,y+dy,c); } };
+  const road=(x0,y0,x1,y1)=>{ let x=x0,y=y0; const put=()=>{ const t=get(x,y); if(t!=='~'&&t!=='b'&&t!=='G'&&!'TDYk'.includes(t)) set(x,y,'='); }; while(x!==x1){ put(); x+=Math.sign(x1-x); } while(y!==y1){ put(); y+=Math.sign(y1-y); } put(); };
+  return {inb,set,get,ell,blob,line,road}; }
+// reachability from (sx,sy) over walkable tiles (gates count as open)
+function reachSet(m,sx,sy){ const W=WW,H=WH, seen=new Uint8Array(W*H); const q=[sx+sy*W]; seen[q[0]]=1; while(q.length){ const i=q.pop(), x=i%W, y=(i/W)|0; for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ const X=x+dx,Y=y+dy; if(X<0||Y<0||X>=W||Y>=H) continue; const j=X+Y*W; if(seen[j]) continue; const t=m[Y][X]; if(t==='~'||t==='^') continue; seen[j]=1; q.push(j); } } return seen; }
+// put features on the map: anything on water/mountain or unreachable slides to the nearest good tile
+function placeFeatures(m,feats,home,regionOk){ const T=gridTools(m); const ok=(x,y)=>{ const t=T.get(x,y); return t!=='~'&&t!=='^'&&t!=='G'&&t!=='b'; };
+  let R=reachSet(m,home.x,home.y);
+  for(const f of feats){ if(f.type==='dock') continue; const good=(x,y)=>R[x+y*WW]&&ok(x,y)&&!feats.some(o=>o!==f&&o.x===x&&o.y===y)&&(!regionOk||regionOk(f,x,y));
+    if(!good(f.x,f.y)){ let best=null,bd=1e9; for(let y=3;y<WH-3;y++) for(let x=3;x<WW-3;x++){ const d=(x-f.x)**2+(y-f.y)**2; if(d<bd&&good(x,y)){ bd=d; best=[x,y]; } } if(best){ f.x=best[0]; f.y=best[1]; } }
+    if(f.type==='town'&&TOWNS[f.id]){ TOWNS[f.id].x=f.x; TOWNS[f.id].y=f.y; } if(f.type==='dungeon'&&DUNGEONS[f.id]){ DUNGEONS[f.id].x=f.x; DUNGEONS[f.id].y=f.y; } }
+  for(const f of feats){ const t={town:'T',dungeon:'D',dock:'k',shrine:'Y',circle:'Y',sign:'P',pier:'k'}[f.type]; if(t) T.set(f.x,f.y,t); else if(!ok(f.x,f.y)) T.set(f.x,f.y,'.'); } }
+
+// ---------- regions ----------
+Object.assign(REGIONS,{
+ frostshore:{name:'Hvitmark Shore',bg:'snow',lv:'18–25',cont:'frost'}, rimewood:{name:'The Rimewood',bg:'snow',lv:'25–33',cont:'frost'}, glacier:{name:'The Glacier Spine',bg:'icecave',lv:'33–41',cont:'frost'},
+ canopy:{name:'Mossgate Canopy',bg:'jungle',lv:'42–48',cont:'verdant'}, mire:{name:'The Sunroot Mire',bg:'jungle',lv:'48–54',cont:'verdant'}, heights:{name:'The Temple Heights',bg:'temple',lv:'54–59',cont:'verdant'},
+});
+const FROST_REG={frostshore:1,rimewood:1,glacier:1}, VERD_REG={canopy:1,mire:1,heights:1};
+function frostReg(x,y){ if(x<=50) return 'rimewood'; if(y<=44||(x>=98&&x<=110&&y<=57)) return 'glacier'; return 'frostshore'; }
+function verdReg(x,y){ if(y<=38) return 'heights'; if(x<=97) return 'mire'; return 'canopy'; }
+{ const z0=wZone, r0=wRegion, p0=wPassable;
+  wZone=function(x,y){ if(CUR_CONT==='frost') return frostReg(x,y); if(CUR_CONT==='verdant') return verdReg(x,y); return z0(x,y); };
+  wRegion=function(x,y){ if(CUR_CONT==='frost') return frostReg(x,y); if(CUR_CONT==='verdant') return verdReg(x,y); return r0(x,y); };
+  wPassable=function(x,y,why){ if(CUR_CONT==='main'){ const ok=p0(x,y,why); if(!ok&&why&&why.msg&&why.msg.startsWith('Open ocean')&&G&&G.flags.citadel_done) why.msg='Open ocean. Ships to the Frost Isles leave from the harbor in Vessa (in town: ⛵ Harbor).'; return ok; }
+    const t=wTile(x,y); if(t==='~'||t==='^'){ if(why&&t==='~') why.msg=CUR_CONT==='frost'?'Black, freezing water. Only the ice floes are safe to cross.':'The river is fast and full of teeth. Find a bridge.'; return false; }
+    if(t==='G'&&CUR_CONT==='frost'&&!G.flags.frostgate){ if(why) why.msg='The <b>Frostgate</b> is barred. Its warden answers only to the Jarl of <b>Skarnhold</b>, west across the ice floes.'; return false; }
+    if(t==='G'&&CUR_CONT==='verdant'&&!G.flags.rootgate){ if(why) why.msg='Living roots seal the <b>Rootgate</b>. The elders of <b>Sunroot</b>, in the south-west mire, know the word that opens it.'; return false; }
+    return true; }; }
+
+// ---------- the Frost Isles ----------
+Object.assign(TOWNS,{
+ hvitmark:{cont:'frost',name:'Hvitmark',x:104,y:90,desc:'A harbor of carved longhouses under the aurora. Whalers, skalds and the last ships from the south.',inn:120,temple:1,harbor:1,
+   shop:{weapon:['rime_saber','glacier_cleaver','runic_maul','ice_fang','rimecall_staff','aurora_rod','skald_bow','frostlock','icebear_claws'],armor:['wolfpelt','aurora_robe','rimemail','skald_plate','glacier_shield','aurora_shield'],item:['hi_tonic','mega_tonic','ether','hi_ether','elixir','antidote','salts','eye_drops','echo_herb','revival_ash','fire_flask','smoke_bomb','escape_rune','warp_wing','return_scroll','tent','book_frost','frost_ring','ember_charm','wolf_tooth']}},
+ skarnhold:{cont:'frost',name:'Skarnhold',x:26,y:54,village:1,desc:'A log fort deep in the Rimewood. The Jarl keeps the key to the Frostgate, and an eye on the wolves.',inn:140,
+   shop:{weapon:['rime_saber','glacier_cleaver','ice_fang','skald_bow','icebear_claws','aurora_rod'],armor:['wolfpelt','rimemail','skald_plate','glacier_shield'],item:['hi_tonic','mega_tonic','ether','hi_ether','antidote','salts','echo_herb','revival_ash','escape_rune','warp_wing','return_scroll','tent','wolf_tooth','ember_charm']}},
+});
+const FROST_FEAT=[
+ {x:104,y:90,type:'town',id:'hvitmark'},{x:26,y:54,type:'town',id:'skarnhold'},{x:86,y:16,type:'dungeon',id:'rimeheart'},
+ {x:116,y:86,type:'circle',id:'circle_frost',name:'Hvitmark Waystones'},
+ {x:68,y:78,type:'shrine',id:'sh_stag',name:'Shrine of the White Stag'},{x:20,y:34,type:'shrine',id:'sh_rime',name:'Shrine of the Rime'},{x:122,y:28,type:'shrine',id:'sh_spine',name:'Shrine of the North Wind'},
+ {x:98,y:84,type:'sign',id:'s_hvit',text:'West: the ice floes to <b>Skarnhold</b> and the Rimewood. North: the <b>Frostgate</b> (the Jarl of Skarnhold holds its key) and the Glacier Spine. East: the old waystones.'},
+ {x:102,y:64,type:'sign',id:'s_fgate',text:'The Frostgate. Beyond it the Glacier Spine, and at its crown the <b>Rimeheart Caverns</b>, where the Winter Wyrm sleeps.'},
+ {x:60,y:96,type:'cache',id:'fc1',loot:{g:750}},{x:124,y:96,type:'cache',id:'fc2',loot:'mega_tonic'},{x:12,y:64,type:'cache',id:'fc3',loot:'wolf_tooth'},{x:36,y:24,type:'cache',id:'fc4',loot:'hi_ether'},
+ {x:70,y:22,type:'cache',id:'fc5',loot:{g:1500}},{x:128,y:18,type:'cache',id:'fc6',loot:'elixir'},{x:84,y:100,type:'cache',id:'fc7',loot:'ember_charm',hidden:1},
+];
+function genFrost(){ const m=mkGrid('~'), T=gridTools(m); const R=seeded(7070); const n1=valueNoise(71,8), n2=valueNoise(73,5), n3=valueNoise(79,4);
+  T.blob(90,84,42,18,'.',n1,0.36); T.blob(26,46,18,27,'.',n1,0.34); T.blob(94,25,40,16,'.',n1,0.34); T.blob(104,52,5,10,'.',n2,0.1);
+  // keep the three isles apart: the floes and the Frostgate neck are the only ways across
+  for(let y=0;y<WH;y++) for(let x=0;x<WW;x++){ if(x>=46&&x<=52&&y<=82) m[y][x]='~'; if(x>52&&y>=44&&y<=57&&!(x>=99&&x<=109)) m[y][x]='~'; if(x<=52&&y<=82&&x>=44) m[y][x]='~'; }
+  for(let y=0;y<WH;y++) for(let x=0;x<WW;x++){ if(m[y][x]==='~') continue; const reg=frostReg(x,y), n=n3(x,y), r=R(); let c='.';
+    if(reg==='frostshore'){ c=n>0.68?'f':n<0.2?'h':r<0.06?'f':r<0.08?'h':'.'; }
+    else if(reg==='rimewood'){ c=n>0.33?'f':n<0.12?'h':r<0.08?'h':'.'; }
+    else { c=n>0.56?'^':n>0.43?'h':r<0.05?'f':'.'; if(x>=98&&x<=110&&y>=44&&y<=57) c='^'; }
+    m[y][x]=c; }
+  T.ell(72,88,6,3,'s',t=>t!=='~'); T.ell(118,74,4,2.5,'s',t=>t!=='~'); T.ell(30,40,4,3,'s',t=>t!=='~'); T.ell(80,30,5,3,'s',t=>t!=='~');
+  // ice floes from the Rimewood to the shore (frozen sea you can walk on)
+  T.line(36,62,58,80,'s',1,t=>t==='~'); T.line(36,62,58,80,'s',0,t=>t==='~');
+  // the Frostgate pass through the neck of mountains
+  for(let y=34;y<=72;y++) T.set(104,y,'='); T.set(104,51,'G');
+  placeFeatures(m,FROST_FEAT,{x:104,y:90},(f,x,y)=>{ const want={skarnhold:'rimewood',hvitmark:'frostshore',rimeheart:'glacier',sh_rime:'rimewood',sh_spine:'glacier',sh_stag:'frostshore',circle_frost:'frostshore',s_fgate:'frostshore',s_hvit:'frostshore',fc3:'rimewood',fc4:'rimewood',fc5:'glacier',fc6:'glacier'}[f.id]; return !want||frostReg(x,y)===want; });
+  const t=id=>FROST_FEAT.find(f=>f.id===id);
+  const H=t('hvitmark'), S=t('skarnhold'), D=t('rimeheart'), C=t('circle_frost');
+  T.road(H.x,H.y,H.x,H.y-6); T.road(H.x,H.y-6,60,H.y-6); T.road(H.x,H.y-6,104,64); T.road(104,37,D.x,37); T.road(D.x,37,D.x,D.y); T.road(C.x,C.y,H.x+3,C.y); T.road(H.x+3,C.y,H.x+3,H.y-6); T.road(S.x,S.y,S.x,62); T.road(S.x,62,36,62);
+  for(let y=34;y<=72;y++) if(m[y][104]!=='G'&&!'TDYP'.includes(m[y][104])) m[y][104]='='; 
+  for(const f of FROST_FEAT){ const tc={town:'T',dungeon:'D',shrine:'Y',circle:'Y',sign:'P'}[f.type]; if(tc) m[f.y][f.x]=tc; }
+  WMAP=m; return m; }
+
+// ---------- the Verdant Reach ----------
+Object.assign(TOWNS,{
+ mossgate:{cont:'verdant',name:'Mossgate',x:118,y:62,desc:'Terraced stone and thatch around the great waystone ring. Traders from three worlds meet under the pyramid.',inn:260,temple:1,circle:1,
+   shop:{weapon:['jade_blade','worldroot_axe','sunstone_maul','thorn_kris','bloom_staff','canopy_rod','vine_bow','sunfire_musket','jaguar_claws'],armor:['jaguar_hide','verdant_robe','jade_mail','sentinel_plate','jade_aegis','bloom_ward'],item:['mega_tonic','hi_ether','elixir','antidote','salts','eye_drops','echo_herb','revival_ash','smoke_bomb','escape_rune','warp_wing','return_scroll','tent','book_verdant','antivenom_charm','jade_idol','wolf_tooth']}},
+ sunroot:{cont:'verdant',name:'Sunroot',x:40,y:84,village:1,desc:'Huts in the arms of one enormous tree. The elders speak to the roots, and the roots answer.',inn:280,
+   shop:{weapon:['jade_blade','thorn_kris','canopy_rod','vine_bow','jaguar_claws'],armor:['jaguar_hide','verdant_robe','jade_mail','jade_aegis'],item:['mega_tonic','hi_ether','elixir','antidote','salts','echo_herb','revival_ash','escape_rune','warp_wing','return_scroll','tent','antivenom_charm']}},
+});
+const VERD_FEAT=[
+ {x:118,y:62,type:'town',id:'mossgate'},{x:40,y:84,type:'town',id:'sunroot'},{x:64,y:12,type:'dungeon',id:'bloomtemple'},
+ {x:124,y:70,type:'circle',id:'circle_verdant',name:'Mossgate Waystones'},
+ {x:116,y:92,type:'shrine',id:'sh_jag',name:'Shrine of the Jaguar Sun'},{x:28,y:62,type:'shrine',id:'sh_still',name:'Shrine of the Still Water'},{x:104,y:18,type:'shrine',id:'sh_bloom',name:'Shrine of the High Bloom'},
+ {x:112,y:66,type:'sign',id:'s_moss',text:'West, over the bridge: the Sunroot Mire and the treetop village of <b>Sunroot</b>. North-west, behind the Rootgate: the Temple Heights.'},
+ {x:60,y:44,type:'sign',id:'s_rgate',text:'The Rootgate. Above it the Temple Heights, and the <b>Temple of the Bloom</b> where Xal\'tura wakes.'},
+ {x:132,y:46,type:'cache',id:'vc1',loot:{g:2000}},{x:126,y:100,type:'cache',id:'vc2',loot:'hi_ether'},{x:18,y:76,type:'cache',id:'vc3',loot:'jade_idol'},{x:72,y:100,type:'cache',id:'vc4',loot:'elixir'},
+ {x:30,y:22,type:'cache',id:'vc5',loot:{g:3500}},{x:116,y:10,type:'cache',id:'vc6',loot:'antivenom_charm'},{x:84,y:56,type:'cache',id:'vc7',loot:'mega_tonic',hidden:1},
+];
+function genVerdant(){ const m=mkGrid('~'), T=gridTools(m); const R=seeded(9191); const n1=valueNoise(91,9), n2=valueNoise(93,5), n3=valueNoise(97,4);
+  T.blob(72,57,66,50,'.',n1,0.36);
+  for(let y=0;y<WH;y++) for(let x=0;x<WW;x++){ if(m[y][x]==='~') continue; const reg=verdReg(x,y), n=n3(x,y), r=R(); let c='.';
+    if(reg==='canopy') c=n>0.42?'f':n<0.14?'h':r<0.05?'f':'.';
+    else if(reg==='mire') c=n>0.62?'s':n>0.38?'f':n<0.12?'h':r<0.06?'s':'.';
+    else c=n>0.62?'^':n>0.46?'h':n<0.2?'f':'.';
+    m[y][x]=c; }
+  // a wall of mountains closes the Temple Heights; one pass with the Rootgate
+  for(let x=0;x<WW;x++) for(let y=34;y<=38;y++) if(m[y][x]!=='~') m[y][x]='^';
+  for(let x=0;x<WW;x++) for(const y of [32,33,39,40]){ const e=y<34?34-y:y-38; if(m[y][x]!=='~'&&n2(x*1.6,y*1.6)>0.45+e*0.12) m[y][x]='^'; }
+  // the river Xiuh from the mountains to the southern sea, one bridge
+  T.line(97,39,97,WH-1,'~',1); for(let x=96;x<=98;x++) m[66][x]='b';
+  T.ell(70,74,5,3,'~',t=>t!=='~'&&t!=='^'); T.ell(124,84,4,3,'s',t=>t!=='~');
+  for(let y=30;y<=44;y++) T.set(60,y,'='); T.set(60,36,'G');
+  placeFeatures(m,VERD_FEAT,{x:118,y:62},(f,x,y)=>{ const want={mossgate:'canopy',sunroot:'mire',bloomtemple:'heights',circle_verdant:'canopy',sh_jag:'canopy',sh_still:'mire',sh_bloom:'heights',s_moss:'canopy',s_rgate:'mire',vc1:'canopy',vc2:'canopy',vc3:'mire',vc4:'mire',vc5:'heights',vc6:'heights',vc7:'mire'}[f.id]; return !want||verdReg(x,y)===want; });
+  const t=id=>VERD_FEAT.find(f=>f.id===id); const M=t('mossgate'), S=t('sunroot'), D=t('bloomtemple'), C=t('circle_verdant');
+  T.road(M.x,M.y,M.x,66); T.road(M.x,66,99,66); T.road(95,66,60,66); T.road(60,66,60,44); T.road(60,66,60,S.y); T.road(60,S.y,S.x,S.y); T.road(C.x,C.y,M.x,C.y); T.road(60,30,D.x,30); T.road(D.x,30,D.x,D.y);
+  for(let y=30;y<=44;y++) if(m[y][60]!=='G') m[y][60]='='; for(let x=96;x<=98;x++) m[66][x]='b';
+  for(const f of VERD_FEAT){ const tc={town:'T',dungeon:'D',shrine:'Y',circle:'Y',sign:'P'}[f.type]; if(tc) m[f.y][f.x]=tc; }
+  WMAP=m; return m; }
+CONT_FEAT.frost=FROST_FEAT; CONT_FEAT.verdant=VERD_FEAT;
+
+// ---------- overworld look: snow, ice and jungle ground, frosted pines, mossy peaks ----------
+Object.assign(OW_PAL,{
+ 17:['#c4d0e0','#d4dfec','#e4ecf6','#f6faff'], 18:['#98a8be','#aabacd','#bccbdc','#d0dcea'], 19:['#78acd2','#8ec0e0','#a8d2ec','#cce6f6'], 20:['#56606e','#6a7584','#808c9c','#9ca8b8'],
+ 21:['#1c6a28','#287e34','#36923e','#4ea64c'], 22:['#103a18','#184a20','#225a28','#2e6a32'], 23:['#26462a','#30562e','#3a6636','#4a7642'], 24:['#4a5c42','#5a6e50','#6c8060','#849676']});
+Object.assign(OW_BEACH,{17:20,18:20,21:13,22:13,23:14,24:14});
+function owClsV4(t,reg){ if(FROST_REG[reg]){ if(t==='^') return 20; if(t==='f') return 18; if(t==='s') return 19; if(t==='h') return reg==='glacier'?18:17; return reg==='glacier'?18:17; }
+  if(VERD_REG[reg]){ if(t==='^') return 24; if(t==='f') return 22; if(t==='s') return 23; if(t==='h') return reg==='heights'?24:21; return reg==='mire'?23:21; } return 0; }
+function owTreeV4(reg,r,hv,tx,ty){ const k=Math.floor(hv*4);
+  if(FROST_REG[reg]){ const im=r<0.9?owTint('pine'+k,'#f2f7ff',0.5):owTint('dead'+(k%2),'#e8f0ff',0.4); return im?{im,sz:r<0.9?34:32}:null; }
+  if(reg==='canopy'||reg==='heights'){ const im=r<0.45?owTint('palm'+(k%2),'#0a4a1a',0.18):owTint('oak'+k,'#0a3a12',0.3); return im?{im,sz:r<0.45?40:44}:null; }
+  if(reg==='mire'){ const im=r<0.3?owTint('dead'+(k%2),'#1a3a1a',0.3):owTint('oak'+k,'#14301a',0.35); return im?{im,sz:40}:null; } return null; }
+function owMtnV4(reg,v,hv){ if(FROST_REG[reg]) return owTint('mtn'+v,'#eef5ff',0.42); if(VERD_REG[reg]) return owTint('mtn'+v,'#2a5a28',0.36); return null; }
+function owPlainV4(reg,add,L,X,Y,h){ if(!FROST_REG[reg]&&!VERD_REG[reg]) return false; const r=h(1);
+  if(FROST_REG[reg]){ if(r<0.05){ const im=owTint('pine'+Math.floor(h(5)*4),'#f2f7ff',0.5); if(im) L.push({im,cx:X+8+h(3)*16,base:Y+18+h(4)*12,w:30,h:30*im.height/im.width,sh:10}); } else if(r<0.08) { const im=owTint('rock'+Math.floor(h(2)*4),'#e8f0ff',0.35); if(im) L.push({im,cx:X+8+h(3)*16,base:Y+14+h(4)*14,w:13,h:13*im.height/im.width,sh:5}); } return true; }
+  if(r<0.06) add('bush'+Math.floor(h(2)*3),X+8+h(3)*16,Y+14+h(4)*14,20,{sh:7}); else if(r<0.1) add('flow0',X+8+h(3)*16,Y+14+h(4)*14,16); else if(r<0.13&&reg!=='mire'){ const im=owTint('palm'+Math.floor(h(5)*2),'#0a4a1a',0.18); if(im) L.push({im,cx:X+8+h(3)*16,base:Y+18+h(4)*12,w:38,h:38*im.height/im.width,sh:12}); }
+  else if(r<0.16&&reg==='mire') add('reed'+Math.floor(h(6)*3),X+6+h(3)*20,Y+12+h(4)*16,18); return true; }
+// weather: drifting snow on the Frost Isles, fireflies in the Verdant Reach
+{ const d0=drawWorld; drawWorld=function(x){ d0(x); if(CUR_CONT==='main'||!G||G.mode!=='world') return; const W=x.canvas.width,H=x.canvas.height, t=(VIEW.t||performance.now());
+  x.save(); if(CUR_CONT==='frost'){ x.fillStyle='rgba(255,255,255,0.85)'; for(let i=0;i<70;i++){ const s=_oh(i,3,7), u=_oh(i,5,9); const px=((s*W+t*0.012*(0.5+u)+Math.sin(t/900+i)*14)%W+W)%W, py=((u*H+t*0.04*(0.6+s))%H); const r=1+((i%3)?0.6:1.4); x.fillRect(px,py,r,r); } x.fillStyle='rgba(200,220,255,0.07)'; x.fillRect(0,0,W,H); }
+  else { for(let i=0;i<26;i++){ const s=_oh(i,11,3), u=_oh(i,13,5); const px=s*W+Math.sin(t/1300+i)*30, py=u*H+Math.cos(t/1700+i*2)*24; const a=0.35+0.35*Math.sin(t/300+i*1.7); x.fillStyle=`rgba(230,255,140,${Math.max(0,a).toFixed(2)})`; x.fillRect(px,py,2.2,2.2); } x.fillStyle='rgba(10,40,10,0.06)'; x.fillRect(0,0,W,H); }
+  x.restore(); }; }
+
+// ---------- gear tier 6 (Frost Isles) and tier 7 (Verdant Reach), spellbooks, potions ----------
+Object.assign(ITEMS,{
+ // tier 6
+ rime_saber:{n:'Rime Saber',s:'weapon',ty:'sword',atk:37,mag:5,el:'ice',price:3200,note:'Ice damage.'},
+ glacier_cleaver:{n:'Glacier Cleaver',s:'weapon',ty:'axe',atk:46,two:1,spd:-3,price:3100},
+ runic_maul:{n:'Runic Maul',s:'weapon',ty:'mace',atk:27,mag:10,el:'holy',price:2700},
+ ice_fang:{n:'Ice Fang',s:'weapon',ty:'dagger',atk:21,spd:3,crit:0.12,price:2400},
+ rimecall_staff:{n:'Rimecall Staff',s:'weapon',ty:'staff',atk:11,mag:30,two:1,price:2900},
+ aurora_rod:{n:'Aurora Rod',s:'weapon',ty:'rod',atk:8,mag:21,price:2700},
+ skald_bow:{n:'Skald Longbow',s:'weapon',ty:'bow',atk:31,two:1,ranged:1,spd:1,price:2900},
+ frostlock:{n:'Frostlock Rifle',s:'weapon',ty:'gun',atk:34,two:1,ranged:1,el:'ice',price:3300,note:'Ice damage.'},
+ icebear_claws:{n:'Ice-Bear Claws',s:'weapon',ty:'claw',atk:30,crit:0.07,price:2800},
+ wolfpelt:{n:'Wolfpelt Coat',s:'armor',cls:'light',def:14,res:7,wt:0,spd:2,price:1800},
+ aurora_robe:{n:'Aurora Robe',s:'armor',cls:'light',def:9,res:23,wt:0,mp:18,price:3000},
+ rimemail:{n:'Rimemail',s:'armor',cls:'medium',def:28,res:10,wt:2,price:3200},
+ skald_plate:{n:'Skald Plate',s:'armor',cls:'heavy',def:42,res:6,wt:6,price:3500},
+ glacier_shield:{n:'Glacier Shield',s:'shield',def:13,res:4,wt:3,price:1900},
+ aurora_shield:{n:'Aurora Shield',s:'shield',def:10,res:12,wt:1,rs:{ice:0.75},price:3000,note:'Ice damage -25%.'},
+ wolf_tooth:{n:'Wolf-Tooth Charm',s:'acc',str:4,agi:4,price:1600,note:'STR and AGI +4.'},
+ ember_charm:{n:'Ember Charm',s:'acc',rs:{ice:0.5},vit:2,price:1400,note:'Halves ice damage. VIT +2.'},
+ book_frost:{n:'Frostbound Codex',s:'book',slots:8,price:4800,note:'Spellbook: 8 spell pages.'},
+ // tier 7
+ jade_blade:{n:'Jade Blade',s:'weapon',ty:'sword',atk:50,mag:7,price:7800},
+ worldroot_axe:{n:'Worldroot Axe',s:'weapon',ty:'axe',atk:62,two:1,spd:-3,price:7600},
+ sunstone_maul:{n:'Sunstone Maul',s:'weapon',ty:'mace',atk:36,mag:14,el:'holy',price:6800},
+ thorn_kris:{n:'Thorn Kris',s:'weapon',ty:'dagger',atk:29,spd:4,crit:0.14,poison:0.25,price:6400,note:'25% chance to poison.'},
+ bloom_staff:{n:'Bloom Staff',s:'weapon',ty:'staff',atk:14,mag:41,two:1,price:7400},
+ canopy_rod:{n:'Canopy Rod',s:'weapon',ty:'rod',atk:10,mag:29,price:6800},
+ vine_bow:{n:'Vinestring Bow',s:'weapon',ty:'bow',atk:42,two:1,ranged:1,spd:2,price:7400},
+ sunfire_musket:{n:'Sunfire Musket',s:'weapon',ty:'gun',atk:46,two:1,ranged:1,el:'fire',price:8200,note:'Fire damage.'},
+ jaguar_claws:{n:'Jaguar Claws',s:'weapon',ty:'claw',atk:41,crit:0.08,price:7200},
+ jaguar_hide:{n:'Jaguar Hide',s:'armor',cls:'light',def:19,res:10,wt:0,spd:3,price:5200},
+ verdant_robe:{n:'Verdant Robe',s:'armor',cls:'light',def:12,res:32,wt:0,mp:26,price:7400},
+ jade_mail:{n:'Jade Mail',s:'armor',cls:'medium',def:38,res:14,wt:2,price:7800},
+ sentinel_plate:{n:'Sentinel Plate',s:'armor',cls:'heavy',def:56,res:9,wt:6,price:8400},
+ jade_aegis:{n:'Jade Aegis',s:'shield',def:17,res:6,wt:3,price:4800},
+ bloom_ward:{n:'Bloom Ward',s:'shield',def:13,res:16,wt:1,price:7200},
+ antivenom_charm:{n:'Antivenom Charm',s:'acc',imm:['poison'],spi:3,price:3200,note:'Immune to poison. SPI +3.'},
+ jade_idol:{n:'Jade Idol',s:'acc',int:5,spi:5,mp:20,price:5200,note:'INT and SPI +5, MP +20.'},
+ book_verdant:{n:'Verdant Herbal',s:'book',slots:9,price:11000,note:'Spellbook: 9 spell pages.'},
+ // boss treasure
+ skald_heart:{n:'Heart of Winter',s:'acc',unique:1,str:5,int:5,agi:5,vit:5,spi:5,rs:{ice:0.5},note:'All stats +5. Halves ice damage. From Skaldrun.'},
+ book_rime:{n:'Rime Codex',s:'book',slots:10,unique:1,elB:{ice:0.15},note:'Spellbook: 10 pages. Ice spells +15%.'},
+ wyrmfang:{n:'Wyrmfang',s:'weapon',ty:'sword',atk:44,mag:8,el:'ice',unique:1,crit:0.06,note:'Ice damage. Carved from Skaldrun\'s tooth.'},
+ bloom_crown:{n:'Bloom Crown',s:'acc',unique:1,str:7,int:7,agi:7,vit:7,spi:7,mp:30,imm:['poison'],note:'All stats +7, MP +30, immune to poison. From Xal\'tura.'},
+ book_bloom:{n:'Codex of the Bloom',s:'book',slots:12,unique:1,note:'Spellbook: 12 pages, the largest in three worlds.'},
+ queens_thorn:{n:'Queen\'s Thorn',s:'weapon',ty:'dagger',atk:38,spd:5,crit:0.16,poison:0.35,unique:1,note:'35% chance to poison.'},
+ // potions
+ mega_tonic:{n:'Mega Tonic',s:'use',heal:450,price:180,desc:'Restore 450 HP.'},
+ hi_ether:{n:'Hi-Ether',s:'use',mpheal:70,price:320,desc:'Restore 70 MP.'},
+ // keys
+ rimeheart_key0:{n:'Rimeheart Key (B1)',s:'key',desc:'Opens the locked door on this floor.'}, rimeheart_key1:{n:'Rimeheart Key (B2)',s:'key',desc:'Opens the locked door on this floor.'},
+ bloomtemple_key0:{n:'Temple Key (B1)',s:'key',desc:'Opens the locked door on this floor.'}, bloomtemple_key1:{n:'Temple Key (B2)',s:'key',desc:'Opens the locked door on this floor.'},
+ jarl_token:{n:'Jarl\'s Token',s:'key',desc:'A silver wolf\'s head. The Frostgate warden will open the gate for its bearer.'},
+ root_word:{n:'Root-Word Seed',s:'key',desc:'A seed that hums. The roots of the Rootgate part for it.'},
+});
+
+// ---------- monsters: stats grow more slowly past Lv30 (heroes slow down past Lv35 too); XP follows the real level ----------
+function v4StatLv(L){ return L<=30?L:L<=40?30+(L-30)*0.45:34.5+(L-40)*0.65; }
+const V4_XP=3.5;
+function E4(id,o){ const L=o.lv; const e=mkEnemy(id,{...o,lv:Math.round(o.boss?(L<=30?L:30+(L-30)*0.45):v4StatLv(L))}); e.lv=L; const m=o.m||{}; e.xp=Math.round((4+L*4+L*L*1.3)*(m.xp||1)*(o.boss?1:V4_XP)); e.gold=Math.round((4+L*3)*(m.gold||1)*0.75);
+  e.home=o.home; e.fam=o.fam; if(o.img) e.img=o.img; if(o.tint) e.tint=o.tint; if(o.hpAbs) e.hp=o.hpAbs; ENEMIES[id]=e; return e; }
+// frost families: wolves, snow giants, wisps, walrok, the frozen dead, rime witches — and the Winter Wyrm
+const FR=(id,o)=>E4(id,{home:'frost',...o}), VR=(id,o)=>E4(id,{home:'verdant',...o});
+FR('rimewolf',{name:'Rime Wolf',lv:19,art:'beast',fam:'Frost wolves',pal:['#c8d8f0','#5a6a8a'],m:{spd:1.5,atk:1.1,hp:0.9},acts:[['attack',3],['frost_fang',2]],el:{fire:1.5,ice:0},drop:['hi_tonic',0.3],desc:'Hunts in threes. Fire sends it running.'});
+FR('walrok',{name:'Walrok Harpooner',lv:21,art:'knight',fam:'Walrok',pal:['#8a5a3a','#4a2a1a'],m:{hp:1.3,def:1.6,spd:0.8},acts:[['attack',3],['harpoon',2]],el:{volt:1.6,ice:0.5},drop:['hi_tonic',0.35],steal:'ether',desc:'Tusked sea-folk. Thick hide; lightning gets through.'});
+FR('frostwisp',{name:'Frost Wisp',lv:22,art:'wisp',fam:'Winter spirits',pal:['#a8e0ff','#3a7ab8'],m:{hp:0.75,res:2.2,def:0.5,mag:1.25,spd:1.4},acts:[['chill',3],['snow_veil',1]],el:{fire:1.8,ice:0,volt:0.6},imm:['poison'],drop:['ether',0.35],desc:'Shrugs off spells. Fire or steel.'});
+FR('yeti',{name:'Yeti',lv:27,art:'golem',fam:'Snow giants',pal:['#f0f0f8','#8a9ab8'],m:{hp:1.6,atk:1.25,spd:0.8},acts:[['attack',3],['heavy',2],['avalanche_s',1]],el:{fire:1.6,ice:0.3},drop:['mega_tonic',0.2],desc:'Strong as a landslide. Burn it.'});
+FR('frostfang',{name:'Frostfang Alpha',lv:28,art:'beast',img:'rimewolf',tint:['#2a3a8a',0.35],fam:'Frost wolves',pal:['#6a7ab8','#2a3a6a'],m:{spd:1.55,atk:1.2},acts:[['attack',3],['frost_fang',2],['howl',1]],el:{fire:1.5,ice:0},drop:['hi_tonic',0.4],desc:'Leads the pack. Its howl sharpens every wolf.'});
+FR('galewisp',{name:'Gale Wisp',lv:27,art:'wisp',img:'frostwisp',tint:['#8a5ad8',0.35],fam:'Winter spirits',pal:['#c8a8ff','#5a3a9a'],m:{hp:0.8,res:2.2,def:0.5,mag:1.3,spd:1.5},acts:[['blizzard_all',1],['chill',2],['snow_veil',1]],el:{fire:1.8,ice:0,volt:0.6},imm:['poison'],drop:['hi_ether',0.15]});
+FR('rimehag',{name:'Rime Hag',lv:28,art:'witch',fam:'Rime witches',pal:['#a8c8e8','#3a4a6a'],m:{hp:1.0,mag:1.35,res:1.4},acts:[['blizzard_all',1],['chill',2],['sleep',1],['silence',1]],el:{fire:1.6,holy:1.4,ice:0},drop:['hi_ether',0.25],steal:'ether',desc:'Sings the cold into your bones. Silence her or burn her.'});
+FR('frozenknight',{name:'Frozen Knight',lv:34,art:'knight',fam:'The frozen dead',pal:['#a8c8e8','#2a4a6a'],m:{hp:1.4,atk:1.3,def:1.7},acts:[['attack',3],['heavy',2],['frost_fang',1]],el:{fire:1.6,holy:1.8,ice:0,dark:0.5},imm:['poison','sleep'],drop:['mega_tonic',0.25],desc:'A drowned warlord kept in ice. Fire and holy light thaw it.'});
+FR('walrokchief',{name:'Walrok Warchief',lv:36,art:'knight',img:'walrok',tint:['#8a2a1a',0.3],fam:'Walrok',pal:['#a83a2a','#4a1a0a'],m:{hp:1.6,def:1.6,atk:1.25,spd:0.85},acts:[['attack',2],['harpoon',2],['guard_allies',1],['heavy',1]],el:{volt:1.6,ice:0.5},drop:['mega_tonic',0.35]});
+FR('glacieryeti',{name:'Glacier Yeti',lv:37,art:'golem',img:'yeti',tint:['#3a7ad8',0.3],fam:'Snow giants',pal:['#a8d0f8','#3a5a9a'],m:{hp:1.8,atk:1.3,spd:0.8},acts:[['attack',2],['heavy',2],['avalanche_s',2]],el:{fire:1.6,ice:0},drop:['mega_tonic',0.3]});
+FR('rimematron',{name:'Rime Matriarch',lv:39,art:'witch',img:'rimehag',tint:['#5a1a8a',0.3],fam:'Rime witches',pal:['#c8a8e8','#4a2a6a'],m:{hp:1.2,mag:1.45,res:1.5},acts:[['blizzard_all',3],['sleep',1],['silence',1],['heal_ally',1]],el:{fire:1.6,holy:1.4,ice:0},drop:['hi_ether',0.35],desc:'Mends her coven. Strike her first.'});
+FR('skaldrun',{name:'Skaldrun, the Winter Wyrm',lv:46,art:'chimera',fam:'Boss',pal:['#a8d8ff','#2a5a9a'],boss:1,size:1.9,hpAbs:10000,m:{atk:1.1,mag:1.1,def:1.3,res:1.3,spd:1.05,xp:9,gold:6},
+  acts:[['attack',2],['frost_fang',2],['heavy',2],['blizzard_all',2]],el:{fire:1.5,ice:0,volt:1.1},imm:['sleep','stun','poison','silence'],steal:'mega_tonic',desc:'The ice dragon at the heart of the Frost Isles. Its breath stops ships. Fire melts its scales.'});
+// verdant families: vine horrors, jungle cats, mantids, poison frogs, sporefolk, constrictors, jade guardians — and the Bloom Queen
+VR('vinestalker',{name:'Vinestalker',lv:43,art:'ghost',fam:'Vine horrors',pal:['#5a8a3a','#2a4a1a'],m:{hp:1.2,atk:1.15},acts:[['attack',2],['entangle',2],['drain_vine',1]],el:{fire:1.7,ice:1.2,volt:0.7},drop:['mega_tonic',0.3],desc:'A tangle that learned to walk. Burns well.'});
+VR('jaguar',{name:'Shadow Jaguar',lv:44,art:'beast',fam:'Jungle cats',pal:['#4a2a6a','#1a0a2a'],m:{spd:1.7,atk:1.25,hp:0.95},acts:[['attack',3],['pounce',2]],el:{holy:1.5,dark:0.5},drop:['mega_tonic',0.3],desc:'Strikes first and twice. Holy light finds it in the dark.'});
+VR('dartfrog',{name:'Dartfrog',lv:45,art:'toad',fam:'Poison frogs',pal:['#e8c83a','#2a4ad8'],m:{hp:0.9,spd:1.3,mag:1.1},acts:[['attack',1],['toxic_spit',3],['sleep',1]],el:{ice:1.6,fire:1.2},drop:['antidote',0.5],steal:'antidote',desc:'Bright colors mean poison. Ice slows it down.'});
+VR('mantis',{name:'Razor Mantis',lv:46,art:'bug',fam:'Mantids',pal:['#6ad83a','#2a6a1a'],m:{atk:1.35,def:1.3,spd:1.3},acts:[['attack',2],['scythe',2],['heavy',1]],el:{fire:1.5,ice:1.4,volt:0.8},drop:['mega_tonic',0.3],desc:'Twin scythes. Freeze or burn its shell.'});
+VR('sporecap',{name:'Sporecap Shaman',lv:49,art:'goblin',fam:'Sporefolk',pal:['#d83a3a','#f0e8d8'],m:{hp:1.0,mag:1.35,res:1.3},acts:[['spore_cloud',2],['heal_ally',2],['sleep',1],['toxic_spit',1]],el:{fire:1.8,dark:1.2},drop:['hi_ether',0.3],steal:'echo_herb',desc:'Heals its friends and puts you to sleep. Burn it first.'});
+VR('bogfrog',{name:'Bog Dartfrog',lv:50,art:'toad',img:'dartfrog',tint:['#3a1a5a',0.35],fam:'Poison frogs',pal:['#8a3ad8','#2a1a4a'],m:{hp:1.0,spd:1.3,mag:1.2},acts:[['toxic_spit',3],['spore_cloud',1],['attack',1]],el:{ice:1.6,fire:1.2},drop:['antidote',0.5]});
+VR('python',{name:'Canopy Python',lv:51,art:'serpent',fam:'Constrictors',pal:['#3a8a3a','#c8a83a'],m:{hp:1.7,atk:1.3,spd:0.9},acts:[['attack',2],['constrict',2],['heavy',1]],el:{ice:1.6,fire:1.1},drop:['mega_tonic',0.35],desc:'Drops from the trees and squeezes. Cold makes it sluggish.'});
+VR('mirestalker',{name:'Mire Stalker',lv:52,art:'ghost',img:'vinestalker',tint:['#2a2a1a',0.35],fam:'Vine horrors',pal:['#3a4a2a','#1a2a0a'],m:{hp:1.4,atk:1.2},acts:[['attack',2],['entangle',2],['drain_vine',2]],el:{fire:1.7,ice:1.2,volt:0.7},drop:['mega_tonic',0.35]});
+VR('sunjaguar',{name:'Sun Jaguar',lv:55,art:'beast',img:'jaguar',tint:['#d8a020',0.4],fam:'Jungle cats',pal:['#e8b83a','#7a4a0a'],m:{spd:1.75,atk:1.3},acts:[['attack',3],['pounce',2],['howl',1]],el:{dark:1.5,holy:0.5,fire:0.7},drop:['mega_tonic',0.4]});
+VR('jadesentinel',{name:'Jade Sentinel',lv:56,art:'golem',fam:'Jade guardians',pal:['#3a8a5a','#1a4a2a'],m:{hp:1.7,def:2.1,res:0.8,atk:1.2,spd:0.7},acts:[['attack',3],['heavy',2],['quake',1]],el:{volt:1.6,dark:1.3,fire:0.6},imm:['poison','sleep'],drop:['mega_tonic',0.4],desc:'A temple guardian of living stone. Swords bounce; lightning cracks it.'});
+VR('emeraldmantis',{name:'Emerald Mantis',lv:57,art:'bug',img:'mantis',tint:['#0a6a5a',0.35],fam:'Mantids',pal:['#3ad8a8','#0a5a4a'],m:{atk:1.4,def:1.3,spd:1.35},acts:[['scythe',3],['attack',1],['heavy',1]],el:{fire:1.5,ice:1.4,volt:0.8},drop:['hi_ether',0.25]});
+VR('sporeelder',{name:'Spore Elder',lv:58,art:'goblin',img:'sporecap',tint:['#5a1a6a',0.3],fam:'Sporefolk',pal:['#8a3ad8','#e8d8f0'],m:{hp:1.3,mag:1.45,res:1.4},acts:[['spore_cloud',3],['heal_ally',2],['sleep',1]],el:{fire:1.8,dark:1.2},drop:['elixir',0.12]});
+VR('templepython',{name:'Temple Python',lv:59,art:'serpent',img:'python',tint:['#8a6a1a',0.3],fam:'Constrictors',pal:['#c8a83a','#5a3a0a'],m:{hp:1.9,atk:1.35,spd:0.9},acts:[['constrict',3],['attack',1],['heavy',1]],el:{ice:1.6},drop:['mega_tonic',0.45]});
+VR('bloomqueen',{name:'Xal\'tura, the Bloom Queen',lv:62,art:'fairy',fam:'Boss',pal:['#d83a5a','#3a6a2a'],boss:1,size:1.9,hpAbs:18000,m:{atk:1.1,mag:1.18,def:1.2,res:1.35,spd:1.1,xp:9,gold:6},
+  acts:[['spore_cloud',2],['drain_vine',2],['entangle',2],['attack',1],['toxic_spit',1]],el:{fire:1.5,ice:1.2,holy:0.8,dark:0.8},imm:['sleep','stun','poison','silence'],steal:'elixir',desc:'An old goddess of the jungle who wants the whole world to bloom — over everyone in it. Fire scorches her petals.'});
+Object.assign(EACT,{
+ frost_fang:{name:'Frost Fang',t:'one',e:'mag',p:1.15,el:'ice',st:['chill',0.3,2]},
+ harpoon:{name:'Harpoon',t:'one',e:'phys',p:1.35,st:['slow',0.3,2]},
+ snow_veil:{name:'Snow Veil',t:'one',e:'status',st:['blind',0.6,3]},
+ avalanche_s:{name:'Snow Slide',t:'all',e:'phys',p:0.7},
+ howl:{name:'Pack Howl',t:'allies',e:'buff',buf:{atk:1.3},dur:3},
+ entangle:{name:'Entangle',t:'one',e:'phys',p:0.9,st:['slow',0.55,3]},
+ drain_vine:{name:'Sap Drain',t:'one',e:'mag',p:1.1,el:'dark'},
+ pounce:{name:'Pounce',t:'one',e:'phys',p:1.45},
+ toxic_spit:{name:'Toxic Spit',t:'one',e:'mag',p:0.9,el:'water',st:['poison',0.6,4]},
+ scythe:{name:'Twin Scythes',t:'one',e:'phys',p:1.55},
+ spore_cloud:{name:'Spore Cloud',t:'all',e:'mag',p:0.6,st:['sleep',0.3,2]},
+ constrict:{name:'Constrict',t:'one',e:'phys',p:1.3,st:['stun',0.3,1]},
+ // boss big moves (telegraphed one turn ahead)
+ glacial_breath:{name:'Glacial Breath',t:'all',e:'mag',p:1.15,el:'ice',st:['chill',0.5,2],big:1},
+ avalanche:{name:'Avalanche',t:'all',e:'phys',p:1.2,st:['stun',0.25,1],big:1},
+ white_out:{name:'White-Out',t:'all',e:'mag',p:1.3,el:'ice',st:['blind',0.4,2],big:1},
+ pollen_storm:{name:'Pollen Storm',t:'all',e:'mag',p:1.05,st:['poison',0.7,4],big:1},
+ thorn_cataclysm:{name:'Thorn Cataclysm',t:'all',e:'phys',p:1.25,st:['slow',0.4,2],big:1},
+ world_bloom:{name:'World Bloom',t:'all',e:'mag',p:1.4,el:'dark',st:['sleep',0.3,2],big:1},
+});
+Object.assign(BOSSV3,{
+ skaldrun:{big:'glacial_breath',phases:[{at:0.65,msg:'Skaldrun tears free of the ice and takes to the air! <b>Speed up</b> — and its breath becomes an <b>Avalanche</b>.',buf:{spd:1.2},big:'avalanche',summon:'frostwisp'},
+   {at:0.3,msg:'The Winter Heart cracks open. Skaldrun freezes its wounds shut — <b>attack and magic up</b>, and it readies a <b>White-Out</b>. Its scales split: <b>fire hurts it even more</b>.',buf:{atk:1.2,mag:1.2},heal:0.05,big:'white_out',el:{fire:1.9}}]},
+ bloomqueen:{big:'pollen_storm',phases:[{at:0.6,msg:'Xal\'tura roots herself and calls her vines! Her thorns gather for a <b>Thorn Cataclysm</b>.',summon:'vinestalker',big:'thorn_cataclysm',buf:{def:1.2}},
+   {at:0.3,msg:'Xal\'tura blooms again — wounds closing, petals blazing. <b>Magic up, faster</b>, and the <b>World Bloom</b> is coming.',heal:0.04,buf:{mag:1.15},st:'haste',big:'world_bloom'}]},
+});
+// the v0.3 boss turn, plus: a phase can change the big move (and its warning) and the boss's weaknesses
+bossTurn=async function(f){ const pv=BOSSV3[f.id]; if(!pv) return false; f._ph=f._ph||0;
+  while(f._ph<pv.phases.length&&f.hp/f.maxhp<=pv.phases[f._ph].at){ const ph=pv.phases[f._ph++]; bLog(`⚠ ${ph.msg}`); sfx('boss'); B.shake=9; if(ph.buf) applyMods(f,ph.buf,99); if(ph.st) uSt(f)[ph.st]=99; if(ph.big) f._big=ph.big; if(ph.el) Object.assign(f.el,ph.el);
+    if(ph.summon&&liveFoes().length<4){ const nf=mkFoe(ph.summon); B.foes.push(nf); bLayout(); bLog(`${nf.name} rises!`); } if(ph.heal) healUnit(f,Math.round(f.maxhp*ph.heal)); await wait(450); }
+  if(f._charging){ const A=EACT[f._charging]; delete f._charging; delete f.st.charge; f._lastBig=B.round; bLog(`💥 <b>${f.name}</b> unleashes <b>${A.name}</b>!`); sfx('emagic'); B.shake=12;
+    const el=A.elFromShift?pick(['fire','ice','volt','holy','dark'].filter(e=>e!==f.shiftEl)):A.el;
+    for(const t of liveParty()){ if(A.e==='phys') await physHit(f,t,{p:A.p}); else await magHit(f,t,A.p,el); if(A.st&&uAlive(t)) tryStatus(t,A.st); await wait(80); } return true; }
+  const big=f._big||pv.big; const gap=f._ph>=1?3:4; if(B.round>=2&&B.round-(f._lastBig||0)>=gap){ f._charging=big; f.st.charge=99; bLog(`⚠ <b>${f.name}</b> gathers power — <b>${EACT[big].name}</b> hits everyone next turn! 🛡 Defend to soften it.`); sfx('boss'); fxNum(f,'⚠','#ffd040'); if(diffCfg().ai<2) return true; }
+  return false; };
+// variant monsters reuse a painted sprite with a colour wash
+{ const s0=enemySprite, u0=enemyImgUrl; const tinted={};
+  const tintOf=id=>{ const E=ENEMIES[id]; if(!E||!E.img) return null; if(tinted[id]) return tinted[id]; const im=IMG['en_'+E.img]; if(!im) return null; const cv=mkCanvas(im.width,im.height), x=cv.getContext('2d'); x.drawImage(im,0,0); if(E.tint){ x.globalCompositeOperation='source-atop'; x.globalAlpha=E.tint[1]; x.fillStyle=E.tint[0]; x.fillRect(0,0,cv.width,cv.height); } tinted[id]=cv; return cv; };
+  enemySprite=function(id){ return tintOf(id)||s0(id); }; enemyImgUrl=function(id){ const t=tintOf(id); return t?t.toDataURL():u0(id); }; }
+ZONE_ENC.frostshore=[['rimewolf','rimewolf'],['walrok'],['frostwisp','frostwisp'],['rimewolf','walrok'],['rimewolf','rimewolf','frostwisp'],['walrok','frostwisp']];
+ZONE_ENC.rimewood=[['yeti'],['frostfang','rimewolf'],['rimehag','frostwisp'],['galewisp','galewisp'],['yeti','rimewolf'],['frostfang','frostfang'],['rimehag','rimewolf']];
+ZONE_ENC.glacier=[['frozenknight'],['walrokchief','walrok'],['glacieryeti'],['rimematron','galewisp'],['frozenknight','frostfang'],['glacieryeti','rimehag'],['frozenknight','frozenknight']];
+ZONE_ENC.canopy=[['vinestalker','vinestalker'],['jaguar'],['dartfrog','dartfrog'],['mantis'],['jaguar','dartfrog'],['vinestalker','mantis'],['dartfrog','dartfrog','vinestalker']];
+ZONE_ENC.mire=[['sporecap','bogfrog'],['python'],['mirestalker','vinestalker'],['bogfrog','bogfrog'],['python','sporecap'],['mirestalker','bogfrog','sporecap']];
+ZONE_ENC.heights=[['jadesentinel'],['sunjaguar','jaguar'],['emeraldmantis','mantis'],['jadesentinel','sporecap'],['sunjaguar','sunjaguar'],['emeraldmantis','python']];
+
+// ---------- dungeons ----------
+const ENC4={ cav1:[['frozenknight'],['glacieryeti'],['rimematron','galewisp'],['walrokchief','frozenknight'],['frostfang','frostfang','rimehag']],
+  cav2:[['frozenknight','frozenknight'],['glacieryeti','rimematron'],['walrokchief','walrokchief'],['frozenknight','galewisp','galewisp']],
+  tem1:[['jadesentinel'],['sporeelder','sunjaguar'],['emeraldmantis','emeraldmantis'],['templepython'],['jadesentinel','sporecap']],
+  tem2:[['jadesentinel','jadesentinel'],['templepython','sporeelder'],['emeraldmantis','sunjaguar','sporeelder'],['templepython','jadesentinel']] };
+DUNGEONS.rimeheart={cont:'frost',name:'Rimeheart Caverns',x:86,y:16,lv:'36–46',blurb:'A glacier hollowed by dragon-breath. Blue light pulses far below, like a slow heart.',theme:{wall:'#8ab8e0',wall2:'#3a5a8a',floor:'#2a3a58',ceil:'#0a1426',mortar:'#d8f0ff',accent:'#a8e8ff'},bg:'icecave',music:'dungeon',
+  floors:[{name:'Hall of Icicles',w:19,h:19,seed:8101,enc:ENC4.cav1,chests:['mega_tonic',{g:1250},'hi_ether','aurora_shield','revival_ash','elixir'],key:'rimeheart_key0',fixed:[['frozenknight','frozenknight']],traps:5,goal:'stairs',rooms:3},
+          {name:'The Frozen Fleet',w:21,h:21,seed:8113,enc:ENC4.cav1.concat(ENC4.cav2.slice(0,2)),chests:['mega_tonic',{g:1750},'skald_plate','hi_ether','elixir'],key:'rimeheart_key1',fixed:[['walrokchief','walrokchief','rimematron']],traps:6,spring:1,goal:'stairs',rooms:3},
+          {name:'The Winter Heart',w:21,h:21,seed:8127,enc:ENC4.cav2,chests:['elixir',{g:2500},'mega_tonic','revival_ash'],fixed:[['glacieryeti','glacieryeti']],traps:6,spring:1,goal:'boss',boss:'skaldrun',rooms:3}]};
+DUNGEONS.bloomtemple={cont:'verdant',name:'Temple of the Bloom',x:64,y:12,lv:'55–62',blurb:'A step-temple swallowed by flowers the size of houses. The air is sweet, and heavy, and singing.',theme:{wall:'#5a7a4a',wall2:'#2a3a1a',floor:'#3a3a22',ceil:'#0a140a',mortar:'#c8a85a',accent:'#f05a7a'},bg:'temple',music:'dungeon',
+  floors:[{name:'Court of Roots',w:21,h:21,seed:9101,enc:ENC4.tem1,chests:['mega_tonic',{g:3000},'hi_ether','bloom_ward','revival_ash','elixir'],key:'bloomtemple_key0',fixed:[['jadesentinel','jadesentinel']],traps:6,goal:'stairs',rooms:3},
+          {name:'The Hanging Gardens',w:23,h:23,seed:9113,enc:ENC4.tem1.concat(ENC4.tem2.slice(0,2)),chests:['elixir',{g:4000},'sentinel_plate','hi_ether','mega_tonic'],key:'bloomtemple_key1',fixed:[['templepython','sporeelder','sporeelder']],traps:6,spring:1,goal:'stairs',rooms:4},
+          {name:'Heart of the Bloom',w:23,h:23,seed:9127,enc:ENC4.tem2,chests:['elixir',{g:5000},'elixir','revival_ash'],fixed:[['jadesentinel','emeraldmantis','jadesentinel']],traps:7,spring:1,goal:'boss',boss:'bloomqueen',rooms:4}]};
+Object.assign(DTHEME,{rimeheart:{tx:'tx_rime',fl:'fl_rime',fog:[10,20,36],torch:[150,220,255],ceilK:0.55,prop:'spire'},bloomtemple:{tx:'tx_temple',fl:'fl_temple',fog:[8,20,8],torch:[255,200,120],ceilK:0.5,prop:'mine'}});
+
+// ---------- moving between continents: towns, dungeons, warps, saves ----------
+{ const t0=enterTown; enterTown=function(id){ const T=TOWNS[id]; if(T) switchCont(T.cont||'main'); return t0(id); }; }
+{ const w0=warpToTown; warpToTown=function(id){ const T=TOWNS[id]; if(T) switchCont(T.cont||'main'); return w0(id); }; }
+{ const e0=enterDungeon; enterDungeon=function(did,fi,atStairs){ const D=DUNGEONS[did]; if(D) switchCont(D.cont||'main'); return e0(did,fi,atStairs); }; }
+{ const n0=newGameState; newGameState=function(o){ applyContinent('main'); const g=n0(o); g.cont='main'; g.wseenC={}; return g; }; }
+function contPort(c){ return c==='frost'?TOWNS.hvitmark:c==='verdant'?TOWNS.mossgate:TOWNS.corlan; }
+{ const v0=validate; validate=function(s){ if(!s||typeof s!=='object') return v0(s); if(!CONTINENTS[s.cont]) s.cont='main'; if(!s.wseenC||typeof s.wseenC!=='object') s.wseenC={};
+    // a town or dungeon save always wakes up on that place's continent (fog follows)
+    const want=s.mode==='town'&&TOWNS[s.town]?(TOWNS[s.town].cont||'main'):s.mode==='dungeon'&&s.dpos&&DUNGEONS[s.dpos.did]?(DUNGEONS[s.dpos.did].cont||'main'):s.cont;
+    if(want!==s.cont){ s.wseenC[s.cont]=s.wseen||''; s.wseen=s.wseenC[want]||''; delete s.wseenC[want]; s.cont=want; }
+    applyContinent(s.cont); if(s.cont!=='main'&&!s.wseen) s.wseen=wsPack(new Uint8Array(WW*WH));
+    if(s.cont!=='main'&&s.mode!=='dungeon'){ let bad=!s.pos||!Number.isInteger(s.pos.x)||!Number.isInteger(s.pos.y); if(!bad){ const G0=G; G=s; try{ bad=!wPassable(s.pos.x,s.pos.y); }catch(e){ bad=true; } finally{ G=G0; } } if(bad){ const T=contPort(s.cont); s.pos={x:T.x,y:T.y+1}; } }
+    const r=v0(s); r.cont=s.cont; return r; }; }
+{ const b0=bossCount; bossCount=function(s){ return b0(s)+['rimeheart','bloomtemple'].filter(d=>s.flags&&s.flags[d+'_done']).length; }; }
+// fall back to the right continent if the party wakes at an inn far away (enterTown switches; this keeps the toast honest)
+function travelFlash(msg){ VIEW.flash=0.9; sfx('magic'); if(msg) log(msg); }
+
+// ---------- ⛵ ships and 🌀 waystone circles ----------
+function v4Unlocked(what){ const F=G.flags; if(what==='ship') return !!F.citadel_done; if(what==='circle') return !!F.rimeheart_done; return false; }
+function leaveTownSilently(){ if(G.mode==='town'){ $('town').classList.add('hidden'); G.town=null; } closeAllPanels(); }
+async function openHarbor(){ const here=G.town; const toFrost=here==='vessa';
+  if(toFrost&&!v4Unlocked('ship')){ await say(`${sceneImg('in_ship')}<h3>⛵ Vessa Harbor</h3><p>Captain Ysa leans on a bollard. <i>"North-west to the Frost Isles? Not while the Archon's false sun boils the sea. Come back when it's done."</i></p><p class="dim">Unlocks after the Starfall Citadel.</p>`); return; }
+  const dest=toFrost?'The Frost Isles — Hvitmark':'Solmara — Vessa';
+  const v=await ask(`${sceneImg('in_ship')}<h3>⛵ ${TOWNS[here].name} Harbor</h3><p>${toFrost?'Captain Ysa\'s <b>Northern Gull</b> sails for the Frost Isles. Two days through the ice fields, free for the heroes of Solmara.':'The <b>Northern Gull</b> sails south to Vessa whenever you like.'}</p>${toFrost?`<p class="dim">Monsters there are Lv 18–46. You can sail back from Hvitmark at any time.</p>`:''}`,[{label:`⛵ Sail to ${dest}`,value:1,cls:'primary'},{label:'Stay',value:0}]);
+  if(!v) return; leaveTownSilently(); travelFlash(); sfx('fanfare'); G.flags.sailed=1; log(toFrost?'⛵ You sail north-west to the Frost Isles.':'⛵ You sail home to Vessa.'); enterTown(toFrost?'hvitmark':'vessa'); autosave(); }
+const CIRCLES={circle_main:{cont:'main',name:'Vessa Waystones',label:'Solmara — the waystones east of Vessa'},circle_frost:{cont:'frost',name:'Hvitmark Waystones',label:'The Frost Isles — the waystones by Hvitmark'},circle_verdant:{cont:'verdant',name:'Mossgate Waystones',label:'The Verdant Reach — Mossgate'}};
+function circleFeat(id){ return CONT_FEAT[CIRCLES[id].cont].find(f=>f.id===id); }
+async function openCircle(fromId){ const here=CIRCLES[fromId];
+  if(!v4Unlocked('circle')){ await say(`${sceneImg('in_circle')}<h3>🌀 ${here.name}</h3><p>A ring of old runestones. The runes are cold and dark.${here.cont==='frost'?' A skald in Hvitmark says they went dark when <b>Skaldrun</b> woke in the Rimeheart Caverns.':' Scholars say they once led to a green world far away.'}</p><p class="dim">The waystones wake after the Winter Wyrm of the Frost Isles is slain.</p>`); return; }
+  const opts=Object.keys(CIRCLES).filter(k=>k!==fromId&&(CIRCLES[k].cont!=='verdant'||true)).map(k=>({label:`🌀 ${CIRCLES[k].label}`,value:k}));
+  const v=await ask(`${sceneImg('in_circle')}<h3>🌀 ${here.name}</h3><p>The runes blaze cyan. Step into the circle and choose where it carries you.</p>`,opts.concat([{label:'Stay',value:null}]));
+  if(!v) return; leaveTownSilently(); const f=circleFeat(v); switchCont(CIRCLES[v].cont); G.mode='world'; G.dpos=null; travelFlash(`🌀 The waystones carry you to ${CIRCLES[v].name}.`);
+  const spot=[[0,1],[1,0],[-1,0],[0,-1],[1,1],[-1,1]].map(([dx,dy])=>({x:f.x+dx,y:f.y+dy})).find(p=>wPassable(p.x,p.y)&&!wFeat(p.x,p.y))||{x:f.x,y:f.y+1};
+  G.pos=spot; wReveal(spot.x,spot.y,7); G.wseen=wsPack(wsArr()); G.flags['circle_'+CIRCLES[v].cont]=1; playMusic('world'); refreshHUD(); questUpdate(); redraw(); autosave(); }
+{ const wf0=worldFeature; worldFeature=async function(f){ if(f.type==='circle') return openCircle(f.id); return wf0(f); }; }
+{ const r0=renderTown; renderTown=function(){ r0(); const id=G.town, T=TOWNS[id]; const grid=$('town').querySelector('.tgrid'); if(!grid) return; const add=(key,html)=>{ const b=document.createElement('button'); b.className='btn big tb'; b.dataset.v4=key; b.innerHTML=html; grid.insertBefore(b,grid.firstChild.nextSibling); return b; };
+   if(id==='vessa'||id==='hvitmark'){ const b=add('harbor',`⛵ Harbor<small>${id==='vessa'?(v4Unlocked('ship')?'Ship to the Frost Isles':'No ships yet'):'Ship home to Vessa'}</small>`); b.onclick=()=>{ sfx('select'); openHarbor(); }; }
+   if(id==='mossgate'){ const b=add('circle','🌀 Waystones<small>Back to Solmara or the Frost Isles</small>'); b.onclick=()=>{ sfx('select'); openCircle('circle_verdant'); }; } }; }
+
+// ---------- people of the new lands ----------
+Object.assign(NPCS,{ ysa:{name:'Captain Ysa',look:{skin:'#c89870',hair:'#d8d0c0',eye:'#3a5a8a',coat:'#2a4a6a',long:1}},
+ brenna:{name:'Jarl Brenna',look:{skin:'#f0d0b8',hair:'#e8c060',eye:'#3a6a9a',coat:'#6a4a3a',circlet:1,long:1}}, orm:{name:'Orm the Skald',look:{skin:'#e0b898',hair:'#c86a2a',eye:'#3a5a3a',coat:'#3a5a6a',beard:1}},
+ itzel:{name:'Keeper Itzel',look:{skin:'#a87050',hair:'#1a1010',eye:'#3a8a6a',coat:'#2a7a5a',circlet:1,long:1}}, tamu:{name:'Elder Tamu',look:{skin:'#8a5a3a',hair:'#e8e8e8',eye:'#5a3a1a',coat:'#5a7a2a',beard:1}} });
+{ const p0=townPeople; townPeople=function(id){ const L=p0(id); const F=G.flags;
+  if(id==='vessa'&&F.citadel_done) L.unshift({who:'ysa',label:'Captain Ysa (harbor)',hot:!F.v4_ysa,fn:async()=>{ F.v4_ysa=1; await talk('ysa',['"The sea\'s calm for the first time in ten years. My <b>Northern Gull</b> can make the Frost Isles now."','"Use the ⛵ <b>Harbor</b> button when you\'re ready. And bring warm boots — the wolves there are the size of ponies."']); questUpdate(); refreshTownIfOpen(); }});
+  if(id==='hvitmark'){ L.push({who:'orm',label:'Orm the Skald',hot:!F.v4_orm,fn:async()=>{ F.v4_orm=1; await talk('orm',['"Welcome to Hvitmark, southerners. Sit, and hear the saga of <b>Skaldrun</b>, the Winter Wyrm."','"It sleeps in the <b>Rimeheart Caverns</b> at the top of the Glacier Spine. Since it woke, the sea freezes earlier every year — and the old waystones east of town went dark."','"The Frostgate north of town is the only way up. Only <b>Jarl Brenna</b> of <b>Skarnhold</b> can open it. Cross the ice floes west."']); questUpdate(); }});
+    L.push({who:'ysa',label:'Captain Ysa',fn:()=>talk('ysa','"Whenever you want to go home, the Gull is at the ⛵ Harbor."')}); L.push({who:'merchant',label:'Village gossip',fn:()=>talk('merchant','"Rime Hags sing you to sleep in the Rimewood. Fight them with your eyes open, and bring fire."')}); }
+  if(id==='skarnhold'){ L.push({who:'brenna',label:'Jarl Brenna',hot:!F.frostgate,fn:async()=>{ if(F.frostgate){ await talk('brenna',F.rimeheart_done?'"The Winter Wyrm is dead and the sea will thaw. Skarnhold will sing of you for a hundred winters."':'"The Frostgate is open to you. Climb the Spine and end the Wyrm."'); return; }
+      await talk('brenna',['"You crossed the floes in this cold? Then you are either brave or foolish. Both, maybe. Good."','"Skaldrun has frozen our harbors and drowned our ships. My best warriors went up the Spine and did not come down."','"Take my token. The warden of the <b>Frostgate</b>, north of Hvitmark, will let you through."']); F.frostgate=1; invAdd('jarl_token'); sfx('fanfare'); toast('Got <b>Jarl\'s Token</b>: the Frostgate will open.'); questUpdate(); refreshTownIfOpen(); autosave(); }});
+    L.push({who:'merchant',label:'Village gossip',fn:()=>talk('merchant','"Frostfang Alphas howl, and the whole pack hits harder. Kill the big one first."')}); }
+  if(id==='mossgate'){ L.push({who:'itzel',label:'Keeper Itzel',hot:!F.v4_itzel,fn:async()=>{ F.v4_itzel=1; await talk('itzel',['"Travelers from the cold and the sun-lands, both? The waystones have not carried anyone in a thousand years."','"<b>Xal\'tura</b>, the Bloom Queen, wakes in the <b>Temple of the Bloom</b> on the northern heights. She would cover every world in flowers, and every person under them."','"The <b>Rootgate</b> to the heights opens only for the elders of <b>Sunroot</b>. Cross the bridge west, into the mire."','"The 🌀 <b>Waystones</b> here will always take you home."']); questUpdate(); }});
+    L.push({who:'merchant',label:'Village gossip',fn:()=>talk('merchant','"Sporecap Shamans heal their friends. Burn the mushrooms first, always the mushrooms first."')}); }
+  if(id==='sunroot'){ L.push({who:'tamu',label:'Elder Tamu',hot:!F.rootgate,fn:async()=>{ if(F.rootgate){ await talk('tamu',F.bloomtemple_done?'"The jungle breathes easy again. The roots say your name now."':'"The roots will part for you. Go, before she blooms."'); return; }
+      await talk('tamu',['"The roots told us you were coming. They tell us everything."','"Take this seed. Hold it to the <b>Rootgate</b> north of here and the roots will remember the old word."','"Up in the Temple, Xal\'tura gathers her strength. When she blooms a third time, nothing grows that is not hers."']); F.rootgate=1; invAdd('root_word'); sfx('fanfare'); toast('Got <b>Root-Word Seed</b>: the Rootgate will open.'); questUpdate(); refreshTownIfOpen(); autosave(); }});
+    L.push({who:'merchant',label:'Village gossip',fn:()=>talk('merchant','"Jade Sentinels laugh at swords. Lightning, friend. Lightning."')}); }
+  return L; }; }
+
+// ---------- boss scenes ----------
+{ const be0=bossEvent; bossEvent=async function(fl){ const did=fl.did; if(did!=='rimeheart'&&did!=='bloomtemple') return be0(fl); const boss=fl.spec.boss;
+  const intro=did==='rimeheart'?['The cavern opens on a frozen lake. Ships are locked in the ice — whole fleets of them.','Something vast and blue unwinds from the dark. <b>Skaldrun, the Winter Wyrm</b>, opens one eye.','<span class="dim">It fights in three phases and warns a turn before its breath. 🛡 Defend when it gathers power. 🔥 Fire melts its scales.</span>']
+    :['At the top of the temple a flower the size of a house opens. A woman rises from it, crowned in petals.','<b>Xal\'tura, the Bloom Queen</b>: "Little seeds. Lie down, and I will make you beautiful."','<span class="dim">She fights in three phases, calls her vines, and warns a turn before each storm. 🔥 Fire scorches her; bring antidotes.</span>'];
+  await talk(null,intro); const v=await startBattle([boss],{bg:DUNGEONS[did].bg,boss:1}); if(v!=='win'){ if(v==='run') stepBack(); return; }
+  G.flags[did+'_done']=1; autosaveSoon();
+  if(did==='rimeheart'){ for(const it of ['skald_heart','wyrmfang']) invAdd(it); await talk(null,['Skaldrun crashes through the lake ice and is still. The cold drains out of the cavern like a tide going out.','You take the <b>Heart of Winter</b> and a fang that becomes the blade <b>Wyrmfang</b>.','Far below, something hums. <span class="good">The waystone circles have woken — step into one by Hvitmark or east of Vessa to reach a new land.</span>']); }
+  else { for(const it of ['bloom_crown','queens_thorn']) invAdd(it); await talk(null,['Xal\'tura\'s petals fall like rain. "You… are only… seeds…" The great flower closes, and does not open again.','From the heart of the bloom you take the <b>Bloom Crown</b> and the dagger <b>Queen\'s Thorn</b>.','<span class="good">The Verdant Reach is safe. Three worlds are open to you — keep growing toward Lv 100.</span>']); }
+  redraw(); questUpdate(); refreshHUD(); }; }
+{ const o0=v3OnVictory; v3OnVictory=function(foes){ o0(foes); if(!B||!B.opts.boss) return; const bk={skaldrun:'book_rime',bloomqueen:'book_bloom'}; for(const f of foes){ const id=bk[f.id]; if(id&&!G.flags['bk_'+id]){ G.flags['bk_'+id]=1; invAdd(id); B.v3lines.push(`📖 Found a spellbook: <b>${ITEMS[id].n}</b> (${ITEMS[id].slots} spell pages). Equip it in 👥 Party.`); } } }; }
+
+// ---------- Act II goals ----------
+{ const g0=currentGoal; currentGoal=function(){ const F=G.flags; if(!F.citadel_done) return g0();
+  const V=TOWNS.vessa, H=TOWNS.hvitmark, S=TOWNS.skarnhold, M=TOWNS.mossgate, SR=TOWNS.sunroot; const RD=DUNGEONS.rimeheart, BD=DUNGEONS.bloomtemple;
+  if(!F.visited_hvitmark) return {text:'<b>Act II.</b> Ships sail again. In <b>Vessa</b>, tap ⛵ <b>Harbor</b> to sail to the <b>Frost Isles</b>.',hint:'Monsters there start around Lv 18. Buy Hi-Tonics and Escape Scrolls first.',town:'vessa',x:V.x,y:V.y,cont:'main'};
+  if(!F.frostgate) return {text:'Cross the ice floes west of Hvitmark to <b>Skarnhold</b> and speak with <b>Jarl Brenna</b>.',hint:'Rime Wolves and Frost Wisps fear 🔥 Fire.',town:'skarnhold',x:S.x,y:S.y,cont:'frost'};
+  if(!F.rimeheart_done) return {text:'Pass the <b>Frostgate</b> north of Hvitmark, climb the Glacier Spine and slay <b>Skaldrun</b> in the <b>Rimeheart Caverns</b>.',hint:'Suggested Lv 32+ for the caverns, 36+ for Skaldrun. Frozen Knights fear 🔥 and ✨.',x:RD.x,y:RD.y,cont:'frost'};
+  if(!F.visited_mossgate) return {text:'The waystones are awake. Step into the circle <b>east of Hvitmark</b> (or east of Vessa) and travel to the <b>Verdant Reach</b>.',x:CIRCLES&&circleFeat('circle_frost').x,y:circleFeat('circle_frost').y,cont:'frost'};
+  if(!F.rootgate) return {text:'Cross the bridge west of Mossgate into the mire and find the treetop village of <b>Sunroot</b>.',hint:'Monsters here are Lv 42–54. Dartfrogs and Sporecaps poison and sleep: carry Antidotes and an Antivenom Charm.',town:'sunroot',x:SR.x,y:SR.y,cont:'verdant'};
+  if(!F.bloomtemple_done) return {text:'Open the <b>Rootgate</b>, climb the Temple Heights and stop <b>Xal\'tura</b> in the <b>Temple of the Bloom</b>.',hint:'Suggested Lv 55+ for the temple, 58+ for the Bloom Queen. Jade Sentinels crack under ⚡ Volt.',x:BD.x,y:BD.y,cont:'verdant'};
+  return {text:'Three worlds are saved. Keep growing toward Lv 100: hunt in the Temple Heights, the arena, or the Deepwell.'}; };
+  const gt0=goalTarget; goalTarget=function(){ if(!G) return null; const g=currentGoal(); if(g.x==null) return null; const gc=g.cont||'main'; if(gc===CUR_CONT) return {world:true,x:g.x,y:g.y};
+    let t=null; if(CUR_CONT==='main') t=gc==='frost'?TOWNS.vessa:circleFeat('circle_main'); else if(CUR_CONT==='frost') t=gc==='main'?TOWNS.hvitmark:circleFeat('circle_frost'); else t=circleFeat('circle_verdant');
+    return t?{world:true,x:t.x,y:t.y}:null; }; void gt0; }
+{ const s0=sideQuests; sideQuests=function(){ const L=s0(); const F=G.flags; if(F.citadel_done){ L.push({text:'Frost Isles: get Jarl Brenna\'s token in Skarnhold.',done:!!F.frostgate}); L.push({text:'Frost Isles: slay Skaldrun, the Winter Wyrm.',done:!!F.rimeheart_done}); if(F.rimeheart_done){ L.push({text:'Verdant Reach: earn the Root-Word in Sunroot.',done:!!F.rootgate}); L.push({text:'Verdant Reach: stop Xal\'tura, the Bloom Queen.',done:!!F.bloomtemple_done}); } } return L; }; }
+{ const end0=ending; ending=async function(){ await end0(); await talk(null,['<b>Act II.</b> Weeks later, a letter from Vessa: <i>"The sea is calm. My ship can reach the Frost Isles now. — Captain Ysa, Vessa harbor."</i>','<span class="good">New: sail from Vessa (⛵ Harbor) to the Frost Isles.</span>']); questUpdate(); }; }
+
+// ---------- 📖 bestiary: grouped by land, then by family ----------
+const HOME_NAME={main:'Solmara',frost:'The Frost Isles',verdant:'The Verdant Reach'};
+openBestiary=function(){ const ids=Object.keys(G.seenFoes||{}).filter(id=>ENEMIES[id]); const all=Object.keys(ENEMIES).length; const D=diffCfg();
+  const card=id=>{ const E=ENEMIES[id]; const k=(G.kills&&G.kills[id])||0; const known=G.known[id]||k>=3;
+    const w=Object.keys(E.el).filter(e=>E.el[e]>1).map(e=>ELEMS[e]).join(' '), r=Object.keys(E.el).filter(e=>E.el[e]<1).map(e=>ELEMS[e]+(E.el[e]===0?' (immune)':'')).join(' ');
+    return `<div class="card crow" data-foe="${id}"><img class="port sm" src="${enemyImgUrl(id)}"><div><b>${E.name}</b> <span class="dim">Lv ${E.lv}${E.boss?' · boss':''}${typeof UNDEAD!=='undefined'&&UNDEAD.has(id)?' · undead':''} · defeated ${k}×</span><br>${known?(E.shift?'Weakness shifts during battle':`<span class="good">Weak: ${w||'none'}</span> <span class="bad">Resists: ${r||'none'}</span>`):'<span class="dim">Weaknesses unknown — Analyze it, hit it with elements, or defeat it 3 times.</span>'}
+      ${k>=3?`<br><span class="dim">HP ${Math.round(E.hp*D.hp)} · ATK ${Math.round(E.atk*D.dmg)} · MAG ${Math.round(E.mag*D.dmg)} · DEF ${E.def} · SPD ${E.spd} · ${E.xp} XP · ${E.gold}g${E.imm.length?' · immune: '+E.imm.join(', '):''}</span>`:''}
+      ${k>=5?`<br><span class="dim">Loot: ${E.drop&&ITEMS[E.drop[0]]?ITEMS[E.drop[0]].n+' ('+Math.round(E.drop[1]*100)+'%)':'none'} · Steal: ${ITEMS[E.steal]?ITEMS[E.steal].n:'—'}</span>`:''}
+      ${E.boss&&BOSSV3[id]?`<br><span class="dim">Fights in ${BOSSV3[id].phases.length+1} phases; warns before <b>${EACT[BOSSV3[id].big].name}</b>${BOSSV3[id].phases.some(p=>p.big)?' and changes its big move as it weakens':''}.</span>`:''}${E.desc?`<br><span class="dim">${E.desc}</span>`:''}</div></div>`; };
+  const groups={}; for(const id of ids){ const h=ENEMIES[id].home||'main'; (groups[h]=groups[h]||[]).push(id); }
+  const tot=h=>Object.keys(ENEMIES).filter(id=>(ENEMIES[id].home||'main')===h).length;
+  let html=`<p class="dim">${ids.length} of ${all} monsters met. Defeat a monster 3 times to learn its stats and weaknesses, 5 times for its loot. Numbers are for <b>${D.name}</b> difficulty.</p>`;
+  if(!ids.length) html+='<p class="dim">Defeat monsters to fill the bestiary.</p>';
+  for(const h of ['main','frost','verdant']){ const L=groups[h]; if(!L) continue; html+=`<h3 class="bhead">${HOME_NAME[h]} <span class="dim">· ${L.length}/${tot(h)}</span></h3>`;
+    if(h==='main'){ html+=L.sort((a,b)=>ENEMIES[a].lv-ENEMIES[b].lv).map(card).join(''); continue; }
+    const fams={}; for(const id of L){ const f=ENEMIES[id].fam||'Others'; (fams[f]=fams[f]||[]).push(id); }
+    const order=Object.keys(fams).sort((a,b)=>(a==='Boss')-(b==='Boss')||Math.min(...fams[a].map(i=>ENEMIES[i].lv))-Math.min(...fams[b].map(i=>ENEMIES[i].lv)));
+    for(const f of order) html+=`<p class="bfam">${f}</p>`+fams[f].sort((a,b)=>ENEMIES[a].lv-ENEMIES[b].lv).map(card).join(''); }
+  panel('📖 Bestiary',html); };
+
+// ---------- map viewer: name the continent you are on ----------
+function contExplored(){ const a=wsArr(); let s=0,l=0; const fl=WMAP_flat(); for(let i=0;i<a.length;i++){ if(fl[i]!=='~'){ l++; if(a[i]) s++; } } return l?Math.round(s*100/l):0; }
 </script>
 </body></html>
