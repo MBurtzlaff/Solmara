@@ -182,6 +182,47 @@ ul.news{ text-align:left; padding-left:1.1em; } ul.news li{ margin:4px 0; }
 /* v0.4 bestiary headers */
 .bhead{margin:14px 0 4px;border-bottom:1px solid rgba(255,255,255,0.15);padding-bottom:3px}
 .bfam{margin:8px 0 3px;font-weight:bold;color:#cfe3ff;font-size:0.92em;letter-spacing:0.03em}
+/* =================== v0.5.0 graphics upgrade: panels, buttons, portraits, battle =================== */
+.btn{ background:linear-gradient(180deg,#3446c0 0%,#1f2c8e 48%,#141e6a 52%,#101858 100%); box-shadow:inset 0 1px 0 rgba(255,255,255,0.35),inset 0 -2px 0 rgba(0,0,0,0.35),0 2px 6px rgba(0,0,0,0.45); transition:transform .08s ease,filter .12s ease,box-shadow .12s ease; }
+.btn:active:not([disabled]){ transform:translateY(1px) scale(0.985); filter:brightness(1.18); box-shadow:inset 0 1px 0 rgba(255,255,255,0.2),0 1px 2px rgba(0,0,0,0.5); }
+.btn.primary{ background:linear-gradient(180deg,#f8d878 0%,#d8a838 48%,#b8861e 52%,#8a6010 100%); color:#fff; border-color:#fff0c0; box-shadow:inset 0 1px 0 rgba(255,255,255,0.55),inset 0 -2px 0 rgba(0,0,0,0.3),0 0 10px rgba(255,200,80,0.25),0 2px 6px rgba(0,0,0,0.5); }
+.btn[disabled]{ filter:saturate(0.4) brightness(0.8); }
+.phead{ background:linear-gradient(180deg,#1c2a8a 0%,#101a62 55%,#0a1040 100%); border-bottom:2px solid #e8c870; box-shadow:0 2px 0 #3a2a08,0 6px 14px rgba(0,0,0,0.55); position:relative; }
+.phead::after{ content:''; position:absolute; left:10%; right:10%; bottom:-2px; height:2px; background:linear-gradient(90deg,transparent,#fff4c8,transparent); opacity:.8; pointer-events:none; }
+#town,.panelscr{ background:radial-gradient(ellipse 120% 60% at 50% 0%,#2a36a8 0%,#141c70 35%,#070428 75%),#050320; }
+#town::before,.panelscr::before{ content:''; position:absolute; inset:0; pointer-events:none; opacity:.07; background-image:repeating-linear-gradient(45deg,#fff 0 1px,transparent 1px 9px),repeating-linear-gradient(-45deg,#fff 0 1px,transparent 1px 9px); z-index:0; }
+#town>*,.panelscr>*{ position:relative; z-index:1; }
+.win,.panelscr .pbody .card,.modal{ background:linear-gradient(170deg,#24319a 0%,#151f78 40%,#0c1250 100%) !important; }
+.panelscr .pbody .card{ position:relative; }
+.panelscr .pbody .card::before{ content:''; position:absolute; inset:3px; border-radius:4px; pointer-events:none; background:linear-gradient(180deg,rgba(255,255,255,0.08),rgba(255,255,255,0) 35%); }
+.modal{ animation:v5pop .16s ease-out; }
+@keyframes v5pop{ from{ opacity:.4; transform:scale(.96) translateY(6px); } to{ opacity:1; transform:none; } }
+h3{ text-shadow:0 0 8px rgba(255,220,140,0.35),1px 1px 0 #000; }
+.port{ border-radius:8px; box-shadow:0 0 0 2px #f0d890,0 0 0 3px #3a2a08,0 3px 8px rgba(0,0,0,0.6); }
+.port.sm,.port.xs{ box-shadow:0 0 0 1.5px #f0d890,0 2px 5px rgba(0,0,0,0.6); }
+.tb small{ opacity:.85; }
+.tgrid .btn.tb{ background:linear-gradient(180deg,#2c3cb0 0%,#18237e 55%,#0e165a 100%); }
+/* battle: blurred scene behind the party, glassy cards, cast + heal glows */
+#battle.gfx-on::before{ content:''; position:absolute; inset:-30px; background:var(--bbg) center 30%/cover no-repeat; filter:blur(18px) brightness(0.32) saturate(1.3); transform:scale(1.15); pointer-events:none; z-index:0; }
+#battle.gfx-on>*{ position:relative; z-index:1; }
+#battle.gfx-on #b-pfx{ position:absolute; }
+#bcv{ box-shadow:0 4px 18px rgba(0,0,0,0.7); border-bottom:2px solid rgba(240,216,144,0.6); }
+.bcard{ background:linear-gradient(180deg,rgba(40,56,170,0.92),rgba(12,18,70,0.92)); box-shadow:inset 0 1px 0 rgba(255,255,255,0.18),0 2px 8px rgba(0,0,0,0.5); transition:box-shadow .2s ease; }
+.bcard.fx-cast{ animation:v5cast .7s ease-out; }
+@keyframes v5cast{ 0%{ box-shadow:0 0 0 0 var(--fxc),inset 0 0 0 0 var(--fxc); } 30%{ box-shadow:0 0 18px 4px var(--fxc),inset 0 0 14px var(--fxc); } 100%{ box-shadow:0 0 0 0 transparent; } }
+.bcard.fx-heal{ animation:v5heal .9s ease-out; }
+.bcard.fx-heal::after{ content:'✦ ✧ ✦'; position:absolute; left:0; right:0; top:10%; text-align:center; color:#a8ffb0; text-shadow:0 0 8px #6f6; font-size:14px; pointer-events:none; animation:v5rise .9s ease-out forwards; }
+@keyframes v5heal{ 0%{ box-shadow:0 0 0 0 #6f6; } 35%{ box-shadow:0 0 16px 3px rgba(110,255,120,0.8),inset 0 0 12px rgba(110,255,120,0.5); } 100%{ box-shadow:none; } }
+@keyframes v5rise{ from{ opacity:1; transform:translateY(6px); } to{ opacity:0; transform:translateY(-18px); } }
+#b-cmd .btn{ letter-spacing:.02em; }
+@media (prefers-reduced-motion: reduce){ .modal,.bcard.fx-cast,.bcard.fx-heal,.bcard.fx-heal::after{ animation:none !important; } }
+/* title: drifting shard glow, shimmering logo */
+#title.painted .titleart{ box-shadow:0 0 0 2px #f0d890,0 0 28px rgba(255,200,90,0.35),0 8px 24px rgba(0,0,0,0.7); animation:v5glow 4s ease-in-out infinite alternate; }
+@keyframes v5glow{ from{ box-shadow:0 0 0 2px #f0d890,0 0 18px rgba(255,200,90,0.22),0 8px 24px rgba(0,0,0,0.7); } to{ box-shadow:0 0 0 2px #fff0c0,0 0 36px rgba(255,210,110,0.5),0 8px 24px rgba(0,0,0,0.7); } }
+#title h1{ background:linear-gradient(100deg,#f8c848 0%,#fff3c0 45%,#f8c848 55%,#e8a030 100%); background-size:250% 100%; -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; text-shadow:none; filter:drop-shadow(3px 3px 0 #7a2a0a) drop-shadow(0 0 10px rgba(248,180,60,0.45)); animation:v5shine 5s linear infinite; }
+@keyframes v5shine{ from{ background-position:120% 0; } to{ background-position:-120% 0; } }
+#title.painted{ background:radial-gradient(ellipse 90% 50% at 50% 25%,#2a1650 0%,#0a0620 60%,#050314 100%); }
+@media (prefers-reduced-motion: reduce){ #title h1,#title.painted .titleart{ animation:none !important; } }
 </style>
 </head>
 <body data-mode="title">
@@ -224,7 +265,7 @@ ul.news{ text-align:left; padding-left:1.1em; } ul.news li{ margin:4px 0; }
 // ---- 00_core.js ----
 // Shards of Solmara — core helpers
 const GAME_TITLE='Shards of Solmara';
-const GAME_VERSION='0.4.0';
+const GAME_VERSION='0.5.0';
 const PREFIX='sos_';
 let G=null;      // the game state (saved)
 let B=null;      // the current battle (not saved)
@@ -1878,7 +1919,7 @@ function openHelp(){ panel('❓ How to play',`<h3>Goal</h3><p>Recover the four S
 
 // ---- 11_save.js ----
 // ---------------- saves: autosave, 3 slots, export/import, migration ----------------
-const SAVE_VERSION=5;
+const SAVE_VERSION=6;
 const SLOT_KEY=i=>PREFIX+'slot'+i, AUTO_KEY=PREFIX+'auto';
 function serialize(){ const keep=JSON.parse(JSON.stringify(G,(k,v)=>k.startsWith('_')?undefined:v)); keep.v=SAVE_VERSION; keep.game=GAME_VERSION; keep.ts=Date.now(); for(const k of TRANSIENT_KEYS) delete keep[k]; if(!['world','town','dungeon'].includes(keep.mode)) keep.mode='world'; return keep; }
 // runtime-only flags (input locks etc.) must never be saved or restored: a save taken mid-step once kept busy=true and froze the party
@@ -3326,13 +3367,13 @@ function charRow(c,i,active){ const pend=pendingChoice(c); const C=cls(c); const
    ${(pend||c.pts||tpOk)?`<span class="dot">!</span>`:''}<div class="hpmp"><span>HP ${c.hp}/${maxHP(c)}</span>${bar(c.hp,maxHP(c),'hp')}<span>MP ${c.mp}/${maxMP(c)}</span>${bar(c.mp,maxMP(c),'mp')}</div>
    ${pend?`<div class="good">Choose a discipline!</div>`:''}${c.pts?`<div class="good">${c.pts} stat points to spend</div>`:''}${tpOk?`<div class="good">🌳 ${tp} skill point${tp>1?'s':''} to spend</div>`:''}</div>
    ${active?`<div class="ccol"><button class="btn small" data-row="${c.id}">${c.row==='front'?'Front row':'Back row'}</button>${i>0?`<button class="btn small" data-up="${i}">▲ Move up</button>`:''}</div>`:''}</div>`; }
-function abLine(c,a,book){ const A=AB[a]; if(!A) return ''; const inBook=A.k==='spell'?(book.includes(a)?' <span class="good tiny">📖 in book</span>':' <span class="bad tiny">not in book</span>'):'';
+function abLine(c,a,book){ const A=AB[a]; if(!A) return ''; const inBook=A.k==='spell'?(book.includes(a)?' <span class="good tiny">📖 in book</span>':' <span class="bad tiny">not in book</span>'):(A.k==='skill'&&typeof syncKit==='function'?(syncKit(c,true).includes(a)?' <span class="good tiny">🎯 equipped</span>':' <span class="bad tiny">not equipped</span>'):'');
   return `<div class="ab"><b>${A.name}</b> <span class="cost">${A.hpCost?Math.round(A.hpCost*100)+'% HP':A.mp+' MP'}</span> <span class="tag">${A.k}</span>${inBook}<br><span class="dim">${A.el?ELEMS[A.el]+' · ':''}${A.desc}</span></div>`; }
 function rowEffectsHtml(c){ return c.row==='front'?'<b>Front row</b>: melee hits deal <span class="good">+10%</span>; monsters aim at you 3× as often as the back row.':'<b>Back row</b>: take <span class="good">35% less</span> physical damage and get targeted less, but melee hits deal <span class="bad">40% less</span> (bows, guns, spells and ranged skills are unaffected).'; }
 function openChar(id,after){ const c=G.chars[id]; const p=panel(escapeHtml(c.name),'',{onBack:after}); const render=()=>{ const C=cls(c); const pend=pendingChoice(c); const book=syncBook(c,true); const tp=treePts(c);
   const statRow=s=>`<div class="strow"><span class="sname" title="${STAT_TIP[s]}">${STAT_NAME[s]}</span><b>${stat(c,s)}</b>${c.alloc[s]?`<span class="dim">(+${c.alloc[s]})</span>`:''}${c.pts?`<button class="btn small plus" data-plus="${s}">＋</button>`:''}<span class="dim tiny">${STAT_TIP[s]}</span></div>`;
   const slot=s=>{ const it=c.eq[s]&&ITEMS[c.eq[s]]; const g=s==='weapon'&&it?wLv(c,c.eq[s]):0; const k=s==='weapon'&&it?((c.wk&&c.wk[c.eq[s]])||0):0;
-    return `<button class="btn lrow" data-slot="${s}"><span class="dim">${SLOT_NAME[s]}</span> <b>${it?it.n:(s==='book'?'Pocket notes (4 pages)':'— empty —')}</b>${s==='weapon'&&it?` <span class="gold">${'★'.repeat(g)}${'☆'.repeat(WGROW_MAX-g)}</span>`:''}<br><span class="dim">${it?itemSummary(c.eq[s]):s==='book'?'Equip a bigger spellbook for more spell pages':'Tap to equip'}${s==='weapon'&&it&&g<WGROW_MAX?` · ${k}/${(g+1)*WGROW_KILLS} kills to ★${g+1}`:''}</span></button>`; };
+    return `<button class="btn lrow" data-slot="${s}"><span class="dim">${SLOT_NAME[s]}</span> <b>${it?it.n:(s==='book'?'Pocket notes (4 pages)':s==='manual'?'Field notes (4 slots)':'— empty —')}</b>${s==='weapon'&&it?` <span class="gold">${'★'.repeat(g)}${'☆'.repeat(WGROW_MAX-g)}</span>`:''}<br><span class="dim">${it?itemSummary(c.eq[s]):s==='book'?'Equip a bigger spellbook for more spell pages':s==='manual'?'Equip a bigger skill manual for more skill slots':'Tap to equip'}${s==='weapon'&&it&&g<WGROW_MAX?` · ${k}/${(g+1)*WGROW_KILLS} kills to ★${g+1}`:''}</span></button>`; };
   const ab=abilities(c).map(a=>abLine(c,a,book)).join(''); const nxt=nextAbilities(c).map(([l,a])=>`<div class="ab dim">Lv ${l}: <b>${AB[a].name}</b> — ${AB[a].desc}</div>`).join('');
   const isComp=id!=='hero'; const bg=c.bg&&BACKGROUNDS[c.bg];
   p.refresh(`${C.icon} ${escapeHtml(c.name)}`,`<div class="charhead"><button class="btn portbtn" id="ch-port" title="Change portrait">${portraitHtml(c.id,'lg')}<small>✎ portrait</small></button><div><b class="big">${escapeHtml(c.name)}</b><br>Lv ${c.lv} ${C.name} <span class="dim">— ${C.role}</span><br>
@@ -3341,6 +3382,7 @@ function openChar(id,after){ const c=G.chars[id]; const p=panel(escapeHtml(c.nam
     ${COMPANIONS[c.id]?`<p class="dim">${escapeHtml(COMPANIONS[c.id].persona)}</p>`:''}${C.passive?`<p class="good">Passive: ${C.passive}</p>`:''}
     <div class="tgrid"><button class="btn big tb ${tp&&c.lv>=4?'primary':''}" id="ch-tree">🌳 Skill tree<small>${tp?tp+' point'+(tp>1?'s':'')+' to spend':'All points spent'}</small></button>
      <button class="btn big tb" id="ch-book">📖 Spellbook<small>${book.length}/${bookCap(c)} pages · ${knownSpells(c).length} known</small></button>
+     ${typeof kitCap==='function'?`<button class="btn big tb" id="ch-kit">🎯 Skill kit<small>${syncKit(c,true).length}/${kitCap(c)} slots · ${knownSkills(c).length} known</small></button>`:''}
      <button class="btn big tb" id="ch-load">🎒 Loadouts<small>2 saved setups</small></button>
      ${isComp?`<button class="btn big tb" id="ch-bg">🧭 Background<small>${bg?bg.name+': '+bg.desc:'Not chosen — pick one'}</small></button>`:''}</div>
     ${pend?`<button class="btn big primary wide" id="ch-choose">⭐ Choose a discipline now</button>`:''}
@@ -3348,14 +3390,14 @@ function openChar(id,after){ const c=G.chars[id]; const p=panel(escapeHtml(c.nam
     <div class="derived"><span>ATK <b>${cAtk(c)}</b></span><span>MAG <b>${cMag(c)}</b></span><span>DEF <b>${cDef(c)}</b></span><span>RES <b>${cRes(c)}</b></span><span>SPD <b>${cSpd(c)}</b></span><span>Crit <b>${Math.round(cCrit(c)*100)}%</b></span><span>Weight <b class="${weight(c)>2?'bad':''}">${weight(c)}</b></span></div>
     <p class="dim tiny">Every point of armor weight costs 1 speed. Heavy armor also cuts spell power by 15%.</p>
     <div class="card"><p>${rowEffectsHtml(c)}</p><button class="btn" id="ch-row">Switch to ${c.row==='front'?'back':'front'} row</button></div>
-    <h3>Equipment</h3>${['weapon','armor','shield','acc','book'].map(slot).join('')}<p class="dim tiny">Can use: ${C.wpn.join(', ')} · ${C.arm.join('/')} armor${pathOf(c)&&pathOf(c).arm?'/'+pathOf(c).arm.join('/'):''}${C.shield?' · shields':''}. Weapons grow a ★ every ${WGROW_KILLS} kills (up to ★${WGROW_MAX}, +2 power each).</p>
+    <h3>Equipment</h3>${['weapon','armor','shield','acc','book','manual'].map(slot).join('')}<p class="dim tiny">Can use: ${C.wpn.join(', ')} · ${C.arm.join('/')} armor${pathOf(c)&&pathOf(c).arm?'/'+pathOf(c).arm.join('/'):''}${C.shield?' · shields':''}. Weapons grow a ★ every ${WGROW_KILLS} kills (up to ★${WGROW_MAX}, +2 power each).</p>
     <h3>Skills & spells</h3>${ab||'<p class="dim">None yet.</p>'}${nxt?`<h3>Coming up</h3>${nxt}`:''}
     <div class="card ${c.disc?'chosen':''}"><b>Discipline (Lv ${DISC_LV})</b>: ${c.disc?`<span class="good">${DISCIPLINES[c.disc].name}</span> — ${DISCIPLINES[c.disc].desc}`:Object.values(DISCIPLINES).map(d=>d.name).join(' / ')+' — pick one'}</div>`);
   const b=p.body(); b.querySelectorAll('[data-plus]').forEach(x=>x.onclick=()=>{ if(c.pts<=0) return; const ohp=maxHP(c),omp=maxMP(c); c.alloc[x.dataset.plus]=(c.alloc[x.dataset.plus]||0)+1; c.pts--; c.hp+=maxHP(c)-ohp; c.mp+=maxMP(c)-omp; sfx('select'); render(); });
   const au=b.querySelector('#ch-auto'); if(au) au.onclick=()=>{ autoAllocate(c); sfx('ok'); render(); };
   const ch=b.querySelector('#ch-choose'); if(ch) ch.onclick=async()=>{ await choosePrompt(c); render(); };
   b.querySelector('#ch-row').onclick=()=>{ c.row=c.row==='front'?'back':'front'; sfx('select'); render(); };
-  b.querySelector('#ch-tree').onclick=()=>openTree(c,render); b.querySelector('#ch-book').onclick=()=>openSpellbook(c,render); b.querySelector('#ch-load').onclick=()=>openLoadouts(c,render);
+  b.querySelector('#ch-tree').onclick=()=>openTree(c,render); b.querySelector('#ch-book').onclick=()=>openSpellbook(c,render); b.querySelector('#ch-load').onclick=()=>openLoadouts(c,render); const kb=b.querySelector('#ch-kit'); if(kb) kb.onclick=()=>openSkillKit(c,render);
   b.querySelector('#ch-port').onclick=()=>openPortraits(c,render); const bgb=b.querySelector('#ch-bg'); if(bgb) bgb.onclick=()=>openBackground(c,render);
   b.querySelectorAll('[data-slot]').forEach(x=>x.onclick=()=>openEquipSlot(c,x.dataset.slot,render)); refreshHUD(); };
   render(); }
@@ -3376,7 +3418,7 @@ function openTree(c,after){ const p=panel('🌳 '+escapeHtml(c.name)+' — skill
 function openSpellbook(c,after){ const p=panel('📖 '+escapeHtml(c.name)+' — spellbook','',{onBack:after}); const render=()=>{ const book=syncBook(c,true); const cap=bookCap(c); const known=knownSpells(c); const edit=canEditBook(); const out=known.filter(a=>!book.includes(a));
   const row=(a,inb)=>{ const A=AB[a]; return `<div class="card crow sbk"><div class="cinfo"><b>${A.name}</b> <span class="cost">${A.mp} MP</span>${A.el?' '+ELEMS[A.el]:''}<br><span class="dim">${A.desc}</span></div>${edit?(inb?`<button class="btn small" data-rm="${a}">Remove</button>`:`<button class="btn small ${book.length<cap?'primary':''}" data-add="${a}" ${book.length<cap?'':'disabled'}>Write in</button>`):''}</div>`; };
   p.refresh(null,`<p>Pages used: <b>${book.length}/${cap}</b> · Book: <b>${c.eq.book?ITEMS[c.eq.book].n:'Pocket notes'}</b></p>
-   <p class="dim tiny">Only spells written in the book can be cast in battle. Skills never need pages. Bigger books come from shops in Vessa, Mirelow and Qadir, from bosses, and from Arena trophies (up to 9 pages).</p>
+   <p class="dim tiny">Only spells written in the book can be cast in battle. Skills go in your 🎯 skill kit instead. Bigger books come from shops in Vessa, Mirelow and Qadir, from bosses, and from Arena trophies (up to 9 pages).</p>
    ${edit?'<p class="good">You can rewrite the book here. <button class="btn small" id="sb-auto">✨ Best picks</button></p>':'<p class="bad">You can only rewrite spellbooks in a town, at a dungeon spring, or at a shrine.</p>'}
    <h3>In the book</h3>${book.length?book.map(a=>row(a,1)).join(''):'<p class="dim">Empty.</p>'}
    <h3>Known but not written</h3>${out.length?out.map(a=>row(a,0)).join(''):'<p class="dim">None — every known spell is in the book.</p>'}
@@ -3388,13 +3430,13 @@ function openSpellbook(c,after){ const p=panel('📖 '+escapeHtml(c.name)+' — 
 function openBooksAll(after){ const body=()=>`<p class="dim">Choose whose spellbook to rewrite.</p>${rosterChars().map(c=>`<button class="btn lrow" data-b="${c.id}">${portraitHtml(c.id,'xs')} <b>${escapeHtml(c.name)}</b> <span class="cost">📖 ${syncBook(c,true).length}/${bookCap(c)}</span><br><span class="dim">${knownSpells(c).length} spells known</span></button>`).join('')}`;
   const p=panel('📖 Spellbooks',body(),{onBack:after}); const bind=()=>p.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>openSpellbook(G.chars[b.dataset.b],()=>{ p.refresh(null,body()); bind(); })); bind(); }
 // ---- 🎒 loadouts ----
-function loadoutSummary(L){ if(!L) return '<span class="dim">Empty</span>'; const g=['weapon','armor','shield','acc','book'].map(s=>L.eq[s]&&ITEMS[L.eq[s]]?ITEMS[L.eq[s]].n:null).filter(Boolean).join(', ')||'no gear'; return `${g}<br><span class="dim">${L.row==='back'?'Back':'Front'} row · spells: ${(L.book||[]).map(a=>AB[a]?AB[a].name:'?').join(', ')||'none'}</span>`; }
+function loadoutSummary(L){ if(!L) return '<span class="dim">Empty</span>'; const g=['weapon','armor','shield','acc','book','manual'].map(s=>L.eq[s]&&ITEMS[L.eq[s]]?ITEMS[L.eq[s]].n:null).filter(Boolean).join(', ')||'no gear'; return `${g}<br><span class="dim">${L.row==='back'?'Back':'Front'} row · spells: ${(L.book||[]).map(a=>AB[a]?AB[a].name:'?').join(', ')||'none'} · skills: ${(L.kit||[]).map(a=>AB[a]?AB[a].name:'?').join(', ')||'none'}</span>`; }
 function wearLoadout(c,L){ const miss=[]; for(const s of ['weapon','armor','shield','acc','book']){ const want=L.eq[s]||null; if(c.eq[s]===want) continue; if(!want){ unequip(c,s); continue; } if(invHas(want)&&canEquip(c,want)) equip(c,want); else miss.push(ITEMS[want]?ITEMS[want].n:want); }
   c.row=L.row||c.row; let bookNote=''; if(canEditBook()){ const known=knownSpells(c); c.book=(L.book||[]).filter(a=>known.includes(a)).slice(0,bookCap(c)); } else bookNote=' Spells stay as they are until you reach a town, spring or shrine.'; syncBook(c,true); clampHPMP(c);
   toast((miss.length?`Missing: ${miss.join(', ')}.`:'Loadout equipped.')+bookNote); }
 function openLoadouts(c,after){ c.loadouts=Array.isArray(c.loadouts)?c.loadouts:[null,null]; const p=panel('🎒 '+escapeHtml(c.name)+' — loadouts','',{onBack:after}); const render=()=>{
-  p.refresh(null,`<p class="dim">Save two complete setups (gear, row and spellbook) and switch between them, for example "boss" and "exploring".</p>${[0,1].map(i=>`<div class="card"><h3>Loadout ${'AB'[i]}</h3><p>${loadoutSummary(c.loadouts[i])}</p><div class="row"><button class="btn" data-sv="${i}">💾 Save current here</button><button class="btn primary" data-wr="${i}" ${c.loadouts[i]?'':'disabled'}>Wear ${'AB'[i]}</button></div></div>`).join('')}`);
-  p.querySelectorAll('[data-sv]').forEach(b=>b.onclick=()=>{ c.loadouts[+b.dataset.sv]={eq:{...c.eq},row:c.row,book:(c.book||[]).slice()}; sfx('ok'); toast('Loadout saved.'); render(); });
+  p.refresh(null,`<p class="dim">Save two complete setups (gear, row, spellbook and skill kit) and switch between them, for example "boss" and "exploring".</p>${[0,1].map(i=>`<div class="card"><h3>Loadout ${'AB'[i]}</h3><p>${loadoutSummary(c.loadouts[i])}</p><div class="row"><button class="btn" data-sv="${i}">💾 Save current here</button><button class="btn primary" data-wr="${i}" ${c.loadouts[i]?'':'disabled'}>Wear ${'AB'[i]}</button></div></div>`).join('')}`);
+  p.querySelectorAll('[data-sv]').forEach(b=>b.onclick=()=>{ c.loadouts[+b.dataset.sv]={eq:{...c.eq},row:c.row,book:(c.book||[]).slice(),kit:(c.kit||[]).slice()}; sfx('ok'); toast('Loadout saved.'); render(); });
   p.querySelectorAll('[data-wr]').forEach(b=>b.onclick=()=>{ const L=c.loadouts[+b.dataset.wr]; if(L){ wearLoadout(c,L); sfx('ok'); refreshHUD(); render(); } }); };
   render(); }
 // ---- portraits and backgrounds ----
@@ -3472,6 +3514,7 @@ function openSettings(){ const sel=(k,d,opts)=>{ const v=prefGet(k,d); return `<
    ${sel('enc','normal',{label:'Random battles',v:[['low','Fewer'],['normal','Normal'],['high','More']]})}
    ${sel('tips','on',{label:'First-time tips',v:[['on','On'],['off','Off']]})}
    ${sel('minimap','on',{label:'Dungeon minimap',v:[['on','On'],['off','Off']]})}
+   ${sel('gfx','full',{label:'Visual effects',v:[['full','✨ Full'],['light','Light']]})}<p class="dim tiny">Full adds lighting, weather and particle effects. Light keeps the painted art but skips the extras (saves battery).</p>
    <div class="setrow"><span>Map zoom</span><div class="seg"><button class="btn small" data-z="-">－</button><b>${Math.round(VIEW.zoom*100)}%</b><button class="btn small" data-z="+">＋</button></div></div>
    <div class="row"><button class="btn big primary" id="set-reset">↺ Reset to phone defaults</button></div>
    <div class="row"><button class="btn" id="set-errlog">🩺 Problem log</button></div>
@@ -4061,5 +4104,186 @@ openBestiary=function(){ const ids=Object.keys(G.seenFoes||{}).filter(id=>ENEMIE
 
 // ---------- map viewer: name the continent you are on ----------
 function contExplored(){ const a=wsArr(); let s=0,l=0; const fl=WMAP_flat(); for(let i=0;i<a.length;i++){ if(fl[i]!=='~'){ l++; if(a[i]) s++; } } return l?Math.round(s*100/l):0; }
+
+// ---- 26_v05_skills.js ----
+// =================== v0.5.0: 🎯 skill kits — combat skills get equipped slots, like spell pages ===================
+// Martial heroes used to carry every skill they ever learned into battle while casters were limited to 4 spell pages.
+// Now both are limited the same way: 4 slots to start, +1 at Lv 16, 28 and 45 (promotion, mastery, legendary tiers),
+// and bigger Skill Manuals (a new equipment slot) mirror every spellbook. Passives (skill-tree stat nodes) stay unlimited.
+const KIT_BASE=4;
+function tierSlotBonus(c){ const T=typeof TIER_LV!=='undefined'?TIER_LV:{promo:16,mast:28,leg:45}; return ['promo','mast','leg'].filter(t=>c.lv>=T[t]).length; }
+function isKitSkill(a){ const A=AB[a]; return !!A&&A.k==='skill'; }
+function kitCap(c){ const m=c.eq&&c.eq.manual&&ITEMS[c.eq.manual]; return (m&&m.slots?m.slots:KIT_BASE)+tierSlotBonus(c); }
+function knownSkills(c){ return abilities(c).filter(isKitSkill); }
+// spell pages get the same level bonus, so neither side is favored
+{ const bc0=bookCap; bookCap=function(c){ return bc0(c)+tierSlotBonus(c); }; }
+function syncKit(c,quiet){ const known=knownSkills(c); c.kit=(Array.isArray(c.kit)?c.kit:[]).filter(a=>known.includes(a)); c.kitKnown=(Array.isArray(c.kitKnown)?c.kitKnown:[]).filter(a=>known.includes(a));
+  const cap=kitCap(c); while(c.kit.length>cap) c.kit.pop(); let full=0;
+  for(const a of known){ if(c.kitKnown.includes(a)) continue; c.kitKnown.push(a); if(c.kit.length<cap) c.kit.push(a); else full++; }
+  if(full&&!quiet&&typeof toast==='function') toast(`🎯 ${escapeHtml(c.name)}'s skill kit is full. Swap skills at an inn, shrine or spring.`); return c.kit; }
+function kitScore(a){ const A=AB[a]; if(!A) return 0; const aoe=(A.t==='enemies'||A.t==='rand'||A.t==='all')?1.3:1;
+  if(A.e==='revive') return 220; if(A.e==='heal') return 150+(A.t==='allies'?20:0);
+  if(A.e==='phys'||A.e==='mag'||A.e==='drain') return 100+(A.p||1)*(A.hits||1)*25*aoe+(A.mp||0)*0.5;
+  if(A.e==='buff') return 85; if(A.e==='cover') return 70; if(A.e==='debuff') return 65; if(A.e==='status') return 60; return 40; }
+// "Best picks": heals and revives first, then the strongest attacks, then support
+function autoKit(c){ const known=knownSkills(c); c.kit=known.slice().sort((a,b)=>kitScore(b)-kitScore(a)).slice(0,kitCap(c)); c.kitKnown=known.slice(); return c.kit; }
+{ const ba0=battleAbilities; battleAbilities=function(c){ const kit=syncKit(c,true); return ba0(c).filter(a=>!isKitSkill(a)||kit.includes(a)); }; }
+const canEditKit=()=>canEditBook();
+{ const gx0=gainXP; gainXP=function(c,amt){ const u=gx0(c,amt); if(u.length) syncKit(c,true); return u; }; }
+{ const eq0=equip; equip=function(c,id){ const r=eq0(c,id); if(ITEMS[id]&&ITEMS[id].s==='manual'&&c.eq&&c.eq.manual===id){ syncKit(c,true); const free=knownSkills(c).filter(a=>!c.kit.includes(a)).sort((a,b)=>kitScore(b)-kitScore(a)); while(c.kit.length<kitCap(c)&&free.length) c.kit.push(free.shift()); } return r; }; }
+{ const ue0=unequip; unequip=function(c,slot){ ue0(c,slot); if(slot==='manual') syncKit(c); }; }
+{ const ce0=canEquip; canEquip=function(c,id){ const it=ITEMS[id]; if(it&&it.s==='manual') return true; return ce0(c,id); }; }
+if(typeof treeReset==='function'){ const tr0=treeReset; treeReset=function(c){ tr0(c); syncKit(c,true); }; }
+if(typeof chooseTier==='function'){ const ct0=chooseTier; chooseTier=function(c,t,k){ const r=ct0(c,t,k); if(r) syncKit(c,true); return r; }; }
+// ---- Skill Manuals: one for every spellbook, same pages, same places ----
+SLOT_NAME.manual='Skill manual';
+Object.assign(ITEMS,{
+ man_drill:{n:'Drill Manual',s:'manual',slots:5,price:600,note:'Skill manual: 5 skill slots.'},
+ man_sand:{n:'Sandstrider Manual',s:'manual',slots:6,price:1500,note:'Skill manual: 6 skill slots.'},
+ man_tide:{n:'Tidecaller\'s Log',s:'manual',slots:6,unique:1,note:'Skill manual: 6 slots. Found with the Drowned Codex.'},
+ man_prism:{n:'Prism Kata',s:'manual',slots:7,unique:1,note:'Skill manual: 7 slots. Found with the Prism Atlas.'},
+ man_laurel:{n:'Laurel Drillbook',s:'manual',slots:8,unique:1,note:'Arena Gold prize. Skill manual: 8 slots.'},
+ man_grand:{n:'Champion\'s Codex of Arms',s:'manual',slots:9,unique:1,note:'Arena Champion prize. Skill manual: 9 slots.'},
+ man_frost:{n:'Skald\'s War-Saga',s:'manual',slots:8,price:4800,note:'Skill manual: 8 skill slots.'},
+ man_verdant:{n:'Jaguar Discipline',s:'manual',slots:9,price:11000,note:'Skill manual: 9 skill slots.'},
+ man_rime:{n:'Wyrmslayer\'s Saga',s:'manual',slots:10,unique:1,note:'Skill manual: 10 slots. Found with the Rime Codex.'},
+ man_bloom:{n:'Thornwarden Canon',s:'manual',slots:12,unique:1,note:'Skill manual: 12 slots, the largest in three worlds.'}});
+const MANUAL_PAIR={book_apprentice:'man_drill',book_sand:'man_sand',book_drowned:'man_tide',book_prism:'man_prism',book_laurel:'man_laurel',book_grand:'man_grand',book_frost:'man_frost',book_verdant:'man_verdant',book_rime:'man_rime',book_bloom:'man_bloom'};
+for(const t in TOWNS){ const s=TOWNS[t].shop; if(!s||!s.item) continue; for(const b of Object.keys(MANUAL_PAIR)){ const m=MANUAL_PAIR[b]; if(!ITEMS[b].unique&&s.item.includes(b)&&!s.item.includes(m)) s.item.splice(s.item.indexOf(b)+1,0,m); } }
+// a unique spellbook always comes with its manual, so a sword party is never short-changed
+{ const ia0=invAdd; invAdd=function(id,n){ const r=ia0.apply(this,arguments); const m=MANUAL_PAIR[id]; if(m&&ITEMS[id].unique&&(n==null||n>0)&&G&&G.flags&&!G.flags['mn_'+m]){ G.flags['mn_'+m]=1; ia0(m,1);
+    const line=`🎯 Found a skill manual: <b>${ITEMS[m].n}</b> (${ITEMS[m].slots} skill slots). Equip it in 👥 Party.`; if(typeof B!=='undefined'&&B&&B.v3lines) B.v3lines.push(line); else if(typeof toast==='function') toast(line); } return r; }; }
+if(typeof TROPHIES!=='undefined') for(const t of TROPHIES){ if(t.k==='gold') t.reward='Laurel Folio (8-page spellbook) + Laurel Drillbook (8-slot skill manual)'; if(t.k==='champ') t.reward='Grand Grimoire (9 pages) + Champion\'s Codex of Arms (9 skill slots)'; }
+// ---- saves: v6 ----
+function ensureV6(s){ if(!s||!s.chars) return s; for(const id in s.chars){ const c=s.chars[id]; if(!c) continue; if(!Array.isArray(c.kit)) c.kit=null; if(!Array.isArray(c.kitKnown)) c.kitKnown=[]; if(c.eq&&c.eq.manual===undefined) c.eq.manual=null; if(Array.isArray(c.loadouts)) for(const L of c.loadouts){ if(L&&L.eq&&L.eq.manual===undefined) L.eq.manual=null; } } return s; }
+MIGRATIONS[5]=s=>{ // v0.5.0: every hero equips their best skills up to the new limit (nothing is forgotten), and owners of unique spellbooks get the matching manual
+  ensureV6(s); const G0=G; G=s; try{ s.flags=s.flags||{}; s.inv=s.inv||{};
+    const owned=new Set(Object.keys(s.inv).filter(k=>s.inv[k]>0)); for(const id in s.chars){ const c=s.chars[id]; if(c&&c.eq&&c.eq.book) owned.add(c.eq.book); }
+    for(const b of owned){ const m=MANUAL_PAIR[b]; if(m&&ITEMS[b]&&ITEMS[b].unique&&!s.flags['mn_'+m]){ s.flags['mn_'+m]=1; s.inv[m]=(s.inv[m]||0)+1; } }
+    for(const id in s.chars){ const c=s.chars[id]; if(!c||!CLASSES[c.cls]) continue; autoKit(c); syncBook(c,true); } }
+  finally{ G=G0; } s._v6note=1; s.v=6; return s; };
+{ const v0=validate; validate=function(s){ ensureV6(s); const r=v0(s); if(s&&s.chars){ const G0=G; G=s; try{ for(const id in s.chars){ const c=s.chars[id]; if(c&&CLASSES[c.cls]){ if(c.kit==null) autoKit(c); else syncKit(c,true); } } } finally{ G=G0; } } return r; }; }
+{ const n0=newGameState; newGameState=function(o){ const g=n0(o); g.v=SAVE_VERSION; ensureV6(g); const G0=G; G=g; try{ for(const id in g.chars) autoKit(g.chars[id]); } finally{ G=G0; } return g; }; }
+{ const r0=recruit; recruit=function(id){ r0(id); const c=G.chars[id]; if(c){ ensureV6(G); if(c.kit==null) autoKit(c); else syncKit(c,true); } }; }
+{ const ls0=loadState; loadState=function(obj){ const r=ls0.apply(this,arguments); if(G&&G._v6note){ delete G._v6note; V6NOTE=()=>{ if(typeof say==='function') say(`<h2>🎯 Skill kits (v0.5)</h2><p>Skills now work like spells: each hero carries a limited number into battle. Everyone already has their <b>best skills equipped</b> — nothing was forgotten, and you can swap them at any inn, shrine or spring (👥 Party → hero → 🎯 Skill kit).</p><p>You start with 4 slots and get <b>+1 at Lv 16, 28 and 45</b> — the same bonus now applies to spellbook pages. New <b>Skill Manuals</b> (a new gear slot) give more slots, sold next to spellbooks and found with every unique spellbook.</p>`); }; } return r; }; }
+// the note shows at the first moment no dialog or battle is open (checked every 0.4 s), so it never lands on top of a fight or another message
+let V6NOTE=null; setInterval(()=>{ try{ if(!V6NOTE||!G||B||MODALS.length) return; const t=document.getElementById('title'); if(t&&!t.classList.contains('hidden')) return; const f=V6NOTE; V6NOTE=null; f(); }catch(e){} },400);
+// ---- UI: 🎯 skill kit panel (mirrors the spellbook) ----
+function openSkillKit(c,after){ const p=panel('🎯 '+escapeHtml(c.name)+' — skill kit','',{onBack:after}); const render=()=>{ const kit=syncKit(c,true); const cap=kitCap(c); const known=knownSkills(c); const edit=canEditKit(); const out=known.filter(a=>!kit.includes(a));
+  const row=(a,ink)=>{ const A=AB[a]; return `<div class="card crow sbk"><div class="cinfo"><b>${A.name}</b> <span class="cost">${A.hpCost?Math.round(A.hpCost*100)+'% HP':A.mp+' MP'}</span>${A.el?' '+ELEMS[A.el]:''}<br><span class="dim">${A.desc}</span></div>${edit?(ink?`<button class="btn small" data-rm="${a}">Unequip</button>`:`<button class="btn small ${kit.length<cap?'primary':''}" data-add="${a}" ${kit.length<cap?'':'disabled'}>Equip</button>`):''}</div>`; };
+  p.refresh(null,`<p>Slots used: <b>${kit.length}/${cap}</b> · Manual: <b>${c.eq.manual&&ITEMS[c.eq.manual]?ITEMS[c.eq.manual].n:'Field notes'}</b></p>
+   <p class="dim tiny">Only equipped skills can be used in battle. Passive skill-tree bonuses always work. Slots: 4 to start (or your manual's), +1 at Lv 16, 28 and 45. Bigger manuals are sold beside spellbooks and found with every unique spellbook.</p>
+   ${edit?'<p class="good">You can change your kit here. <button class="btn small" id="sk-auto">✨ Best picks</button></p>':'<p class="bad">You can only change skill kits in a town, at a dungeon spring, or at a shrine.</p>'}
+   <h3>Equipped</h3>${kit.length?kit.map(a=>row(a,1)).join(''):'<p class="dim">Empty.</p>'}
+   <h3>Known but not equipped</h3>${out.length?out.map(a=>row(a,0)).join(''):'<p class="dim">None — every known skill is equipped.</p>'}
+   ${known.length?'':'<p class="dim">This hero knows no combat skills yet.</p>'}`);
+  const sa=p.querySelector('#sk-auto'); if(sa) sa.onclick=()=>{ if(!canEditKit()) return; autoKit(c); sfx('ok'); autosaveSoon(); render(); };
+  p.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{ if(!canEditKit()) return; c.kit=c.kit.filter(a=>a!==b.dataset.rm); sfx('back'); autosaveSoon(); render(); });
+  p.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{ if(!canEditKit()||c.kit.length>=kitCap(c)) return; c.kit.push(b.dataset.add); sfx('ok'); autosaveSoon(); render(); }); };
+  render(); }
+// inns / shrines: the "Spellbooks" list also offers skill kits
+openBooksAll=function(after){ const body=()=>`<p class="dim">Choose whose spellbook or skill kit to change.</p>${rosterChars().map(c=>`<div class="card"><div class="crow">${portraitHtml(c.id,'xs')} <b>${escapeHtml(c.name)}</b></div><div class="row"><button class="btn" data-b="${c.id}">📖 Spells <span class="cost">${syncBook(c,true).length}/${bookCap(c)}</span></button><button class="btn" data-k="${c.id}">🎯 Skills <span class="cost">${syncKit(c,true).length}/${kitCap(c)}</span></button></div></div>`).join('')}`;
+  const p=panel('📖 Spellbooks & 🎯 skill kits',body(),{onBack:after}); const bind=()=>{ const back=()=>{ p.refresh(null,body()); bind(); }; p.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>openSpellbook(G.chars[b.dataset.b],back)); p.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>openSkillKit(G.chars[b.dataset.k],back)); }; bind(); };
+// loadouts remember the kit too
+{ const wl0=wearLoadout; wearLoadout=function(c,L){ wl0(c,L); if(L&&Array.isArray(L.kit)&&canEditKit()){ const known=knownSkills(c); c.kit=L.kit.filter(a=>known.includes(a)).slice(0,kitCap(c)); } if(L&&L.eq&&L.eq.manual!==undefined&&c.eq.manual!==L.eq.manual){ const want=L.eq.manual; if(!want) unequip(c,'manual'); else if(invHas(want)) equip(c,want); } syncKit(c,true); }; }
+// ---- balance: a focused kit hits harder (martial heroes lost access to their long tail of skills) ----
+const SKILL_PHYS_MULT=1.0, SKILL_HEAL_MULT=1.2;
+for(const a in AB){ const A=AB[a]; if(A.k!=='skill'||A._v5) continue; A._v5=1; if(A.e==='phys'&&A.p) A.p=+(A.p*SKILL_PHYS_MULT).toFixed(3); if(A.e==='heal'){ if(A.p) A.p=+(A.p*SKILL_HEAL_MULT).toFixed(3); if(A.pct) A.pct=Math.min(0.5,+(A.pct*1.15).toFixed(3)); } }
+
+// ---- 27_v05_gfx.js ----
+// =================== v0.5.0: graphics upgrade — lighting, ambient particles, richer spell & skill effects ===================
+// Everything here is drawn with plain canvas calls over the existing painted art, cached where possible, and
+// automatically thins out if a frame gets slow, so phones stay smooth. "Effects: Light" in Settings turns the extras down.
+const GFX={ quality:()=>prefGet('gfx','full'), slow:0 };
+function gfxFull(){ return GFX.quality()!=='light'&&GFX.slow<30; }
+const GFXC=new Map(); function gfxCache(key,w,h,draw){ const k=key+':'+w+'x'+h; let c=GFXC.get(k); if(c) return c; c=mkCanvas(w,h); draw(c.getContext('2d'),w,h); GFXC.set(k,c); if(GFXC.size>40) GFXC.delete(GFXC.keys().next().value); return c; }
+function vignetteCv(w,h,strength,col){ return gfxCache('vig'+strength+(col||''),w,h,(x)=>{ const g=x.createRadialGradient(w/2,h*0.48,Math.min(w,h)*0.32,w/2,h*0.5,Math.hypot(w,h)*0.62); g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,col||`rgba(4,2,20,${strength})`); x.fillStyle=g; x.fillRect(0,0,w,h); }); }
+function sunCv(w,h,warm){ return gfxCache('sun'+warm,w,h,(x)=>{ const g=x.createRadialGradient(w*0.15,-h*0.1,10,w*0.15,-h*0.1,Math.hypot(w,h)*0.9); g.addColorStop(0,warm?'rgba(255,236,170,0.30)':'rgba(200,230,255,0.26)'); g.addColorStop(0.45,warm?'rgba(255,220,150,0.08)':'rgba(190,220,255,0.06)'); g.addColorStop(1,'rgba(0,0,0,0)'); x.fillStyle=g; x.fillRect(0,0,w,h); }); }
+const rnd01=Math.random;
+
+// ---------- battle: ambient particles + light ----------
+const BG_AMB={ snow:'snow', icecave:'frost', jungle:'firefly', temple:'firefly', fields:'pollen', isle:'pollen', desert:'dust', arena:'dust', cave:'dust', mine:'dust', crystal:'sparkle', star:'ember', citadel:'ember', coast:'spray', water:'bubble', archive:'bubble' };
+const AMB_CFG={ snow:{n:46,col:['#ffffff','#e8f4ff'],r:[1.2,3.2],vy:[0.5,1.4],vx:[-0.5,0.2],front:0.5},
+  frost:{n:26,col:['#dff6ff','#a8e0ff'],r:[0.8,2],vy:[0.1,0.4],vx:[-0.2,0.2],tw:1,glow:1},
+  firefly:{n:20,col:['#e8ff80','#b8ff60','#fff0a0'],r:[1.4,2.6],vy:[-0.25,0.25],vx:[-0.3,0.3],tw:1,glow:1,wander:1},
+  pollen:{n:22,col:['#fff8d0','#ffe8a0'],r:[0.8,1.8],vy:[-0.15,0.2],vx:[0.1,0.5],tw:1},
+  dust:{n:26,col:['#f0d8a8','#d8c090'],r:[0.8,2],vy:[-0.05,0.15],vx:[0.15,0.6],a:0.45},
+  sparkle:{n:24,col:['#ffffff','#e8b8ff','#a8e8ff'],r:[0.8,2.2],vy:[-0.2,0.1],vx:[-0.1,0.1],tw:1,glow:1,star:1},
+  ember:{n:26,col:['#ffb050','#ff7a2a','#ffe080'],r:[1,2.4],vy:[-1.1,-0.4],vx:[-0.3,0.3],glow:1,tw:1},
+  spray:{n:18,col:['#ffffff','#d8f0ff'],r:[0.8,2],vy:[-0.1,0.3],vx:[0.4,1.0],a:0.6},
+  bubble:{n:16,col:['#c8f0ff','#ffffff'],r:[1.5,3.5],vy:[-0.8,-0.3],vx:[-0.1,0.1],ring:1} };
+function ambKind(){ return B&&(BG_AMB[B.bg]||(String(B.bg||'').includes('cave')?'dust':'pollen')); }
+function ambInit(){ const k=ambKind(); const C=AMB_CFG[k]; const R=(a)=>a[0]+rnd01()*(a[1]-a[0]); B._amb={k,ps:Array.from({length:C.n},()=>({x:rnd01()*BW,y:rnd01()*BH,r:R(C.r),vx:R(C.vx),vy:R(C.vy),c:C.col[Math.floor(rnd01()*C.col.length)],ph:rnd01()*6.28,front:rnd01()<(C.front||0.3)}))}; }
+function ambDraw(x,front){ if(!B||!gfxFull()) return; if(!B._amb||B._amb.k!==ambKind()) ambInit(); const A=B._amb, C=AMB_CFG[A.k]; const t=performance.now()/1000;
+  x.save(); if(C.glow) x.globalCompositeOperation='lighter';
+  for(const p of A.ps){ if(p.front!==front) continue; if(!front){ p.x+=p.vx+(C.wander?Math.sin(t*0.9+p.ph)*0.35:0); p.y+=p.vy+(C.wander?Math.cos(t*0.7+p.ph)*0.3:0); } else { p.x+=p.vx*1.4; p.y+=p.vy*1.4; }
+    if(p.x<-10) p.x=BW+8; if(p.x>BW+10) p.x=-8; if(p.y<-10) p.y=BH+8; if(p.y>BH+10) p.y=-8;
+    const tw=C.tw?0.45+0.55*Math.abs(Math.sin(t*2+p.ph)):1; x.globalAlpha=(C.a||0.85)*tw*(front?1:0.8); const r=p.r*(front?1.5:1);
+    if(C.ring){ x.strokeStyle=p.c; x.lineWidth=1; x.beginPath(); x.arc(p.x,p.y,r,0,6.28); x.stroke(); continue; }
+    if(C.glow){ const g=x.createRadialGradient(p.x,p.y,0,p.x,p.y,r*3.2); g.addColorStop(0,p.c); g.addColorStop(1,'rgba(0,0,0,0)'); x.fillStyle=g; x.fillRect(p.x-r*3.2,p.y-r*3.2,r*6.4,r*6.4); }
+    else { x.fillStyle=p.c; x.beginPath(); x.arc(p.x,p.y,r,0,6.28); x.fill(); }
+    if(C.star&&tw>0.9){ x.strokeStyle=p.c; x.lineWidth=1; x.beginPath(); x.moveTo(p.x-r*3,p.y); x.lineTo(p.x+r*3,p.y); x.moveTo(p.x,p.y-r*3); x.lineTo(p.x,p.y+r*3); x.stroke(); } }
+  x.restore(); }
+const BG_LIGHT={ jungle:'rays', temple:'rays', cave:'rays', icecave:'cold', snow:'cold', fields:'warm', isle:'warm', desert:'hot', arena:'hot', coast:'warm', crystal:'cold', star:'night' };
+function lightRays(x,t,col){ x.save(); x.globalCompositeOperation='lighter'; for(let i=0;i<4;i++){ const cx=BW*(0.18+i*0.22)+Math.sin(t*0.3+i)*14; const a=0.05+0.03*Math.sin(t*0.6+i*1.7); const g=x.createLinearGradient(cx,0,cx-60,BH); g.addColorStop(0,col.replace('A',a.toFixed(3))); g.addColorStop(1,'rgba(0,0,0,0)'); x.fillStyle=g; x.beginPath(); x.moveTo(cx-14,0); x.lineTo(cx+20,0); x.lineTo(cx-40,BH); x.lineTo(cx-110,BH); x.closePath(); x.fill(); } x.restore(); }
+{ const bb0=bBackdrop; bBackdrop=function(x){ bb0(x); if(!B) return; const t=performance.now()/1000; const L=BG_LIGHT[B.bg];
+    if(gfxFull()){ if(L==='rays') lightRays(x,t,'rgba(255,240,190,A)'); else if(L==='warm'||L==='hot') x.drawImage(sunCv(BW,BH,true),0,0); else if(L==='cold') x.drawImage(sunCv(BW,BH,false),0,0);
+      if(B.foes&&B.foes.some(f=>f.boss&&uAlive(f))){ const f=B.foes.find(q=>q.boss&&uAlive(q)); const c=foeCenter(f); const pul=0.16+0.08*Math.sin(t*2.4); const g=x.createRadialGradient(c.x,c.y,10,c.x,c.y,f.sz*0.9); const col=f.shiftEl?({fire:'255,120,40',ice:'120,200,255',volt:'255,240,80',holy:'255,250,210',dark:'170,80,255'}[f.shiftEl]||'200,160,255'):'200,150,255'; g.addColorStop(0,`rgba(${col},${pul})`); g.addColorStop(1,'rgba(0,0,0,0)'); x.save(); x.globalCompositeOperation='lighter'; x.fillStyle=g; x.fillRect(0,0,BW,BH); x.restore(); }
+      ambDraw(x,false); }
+  }; }
+{ const bf0=bFx; bFx=function(x){ bf0(x); if(!B) return; gfxFx(x); if(gfxFull()){ ambDraw(x,true); } x.drawImage(vignetteCv(BW,BH,0.5),0,0); if(B._flash>0){ x.save(); x.globalCompositeOperation='lighter'; x.globalAlpha=B._flash/10*0.35; x.fillStyle=B._flashCol||'#fff'; x.fillRect(0,0,BW,BH); x.restore(); B._flash--; } }; }
+
+// ---------- battle: new effect layers (drawn after the v0.2 ones) ----------
+const EL_RGB={fire:'255,130,40',ice:'150,220,255',volt:'255,245,120',holy:'255,250,215',dark:'170,90,255',water:'90,170,255',earth:'200,160,90',wind:'190,255,200',phys:'255,255,255'};
+function gfxPush(o){ if(!B) return; o.t=0; B.fx.push(o); }
+function gfxFx(x){ x.save(); for(const fx of B.fx){ const k=fx.t, life=fx.life||20, a=Math.max(0,1-k/life);
+    if(fx.kind==='flash'){ const r=fx.r*(0.6+k/life*0.8); const g=x.createRadialGradient(fx.x,fx.y,0,fx.x,fx.y,r); g.addColorStop(0,`rgba(${fx.rgb},${0.9*a})`); g.addColorStop(0.4,`rgba(${fx.rgb},${0.35*a})`); g.addColorStop(1,`rgba(${fx.rgb},0)`); x.globalCompositeOperation='lighter'; x.fillStyle=g; x.fillRect(fx.x-r,fx.y-r,r*2,r*2); x.globalCompositeOperation='source-over'; }
+    else if(fx.kind==='shards'){ x.globalCompositeOperation='lighter'; for(const s of fx.ps){ s.x+=s.vx; s.y+=s.vy; s.vy+=0.12; s.rot+=s.vr; x.save(); x.translate(s.x,s.y); x.rotate(s.rot); x.globalAlpha=a; x.fillStyle=s.c; x.beginPath(); x.moveTo(0,-s.l); x.lineTo(s.l*0.35,0); x.lineTo(0,s.l*0.5); x.lineTo(-s.l*0.35,0); x.closePath(); x.fill(); x.restore(); } x.globalCompositeOperation='source-over'; }
+    else if(fx.kind==='vortex'){ x.globalCompositeOperation='lighter'; for(let i=0;i<fx.n;i++){ const ang=i/fx.n*6.283+k*0.28; const rr=fx.r*(1-k/life)*(0.5+((i*37)%10)/20); const px=fx.x+Math.cos(ang)*rr, py=fx.y+Math.sin(ang)*rr*0.6; x.globalAlpha=a*0.9; x.fillStyle=i%2?'#c070ff':'#5a1a9a'; x.beginPath(); x.arc(px,py,3+2*a,0,6.28); x.fill(); } x.globalCompositeOperation='source-over'; }
+    else if(fx.kind==='glyph'){ const r=fx.r*(0.7+Math.min(1,k/6)*0.3); x.save(); x.translate(fx.x,fx.y); x.scale(1,0.38); x.rotate(k*0.08); x.globalCompositeOperation='lighter'; x.globalAlpha=a*0.9; x.strokeStyle=`rgb(${fx.rgb})`; x.shadowColor=`rgb(${fx.rgb})`; x.shadowBlur=10; x.lineWidth=2.5; x.beginPath(); x.arc(0,0,r,0,6.28); x.stroke(); x.lineWidth=1.5; x.beginPath(); x.arc(0,0,r*0.72,0,6.28); x.stroke();
+      x.beginPath(); for(let i=0;i<6;i++){ const g1=i/6*6.283, g2=g1+6.283/3; x.moveTo(Math.cos(g1)*r*0.72,Math.sin(g1)*r*0.72); x.lineTo(Math.cos(g2)*r*0.72,Math.sin(g2)*r*0.72); } x.stroke(); for(let i=0;i<12;i++){ const g1=i/12*6.283; x.fillStyle=`rgb(${fx.rgb})`; x.fillRect(Math.cos(g1)*r*0.86-1.5,Math.sin(g1)*r*0.86-1.5,3,3); } x.restore(); }
+    else if(fx.kind==='swoosh'){ const p=Math.min(1,k/5); x.save(); x.translate(fx.x,fx.y); x.rotate(fx.rot); x.globalCompositeOperation='lighter'; for(let j=0;j<4;j++){ const q=Math.max(0,p-j*0.12); x.globalAlpha=a*(1-j*0.22); x.strokeStyle=j?`rgba(${fx.rgb},0.8)`:'#ffffff'; x.shadowColor=`rgb(${fx.rgb})`; x.shadowBlur=16; x.lineWidth=(j?7:4)*(1-j*0.18); x.lineCap='round'; x.beginPath(); x.arc(0,0,fx.r-j*5,-1.2,-1.2+q*2.6); x.stroke(); } x.restore(); }
+    else if(fx.kind==='shock'){ const r=8+k*7; x.globalAlpha=a; x.strokeStyle=`rgb(${fx.rgb})`; x.lineWidth=6*a+1; x.beginPath(); x.ellipse(fx.x,fx.y,r,r*0.5,0,0,6.28); x.stroke(); x.globalAlpha=a*0.5; x.lineWidth=2; x.beginPath(); x.ellipse(fx.x,fx.y,r*0.7,r*0.35,0,0,6.28); x.stroke(); }
+    else if(fx.kind==='arcs'){ x.globalCompositeOperation='lighter'; x.strokeStyle='#fffbd0'; x.shadowColor='#ffee55'; x.shadowBlur=12; x.globalAlpha=(k%3?1:0.5)*a; x.lineWidth=2; for(let b=0;b<3;b++){ let ax=fx.x, ay=fx.y; x.beginPath(); x.moveTo(ax,ay); const ang=b*2.1+k; for(let s=0;s<5;s++){ ax+=Math.cos(ang)*12+(Math.random()-0.5)*14; ay+=Math.sin(ang)*8+(Math.random()-0.5)*14; x.lineTo(ax,ay); } x.stroke(); } x.shadowBlur=0; x.globalCompositeOperation='source-over'; }
+    else if(fx.kind==='smoke'){ for(const s of fx.ps){ s.x+=s.vx; s.y+=s.vy; s.r+=0.5; x.globalAlpha=a*0.28; x.fillStyle='#3a3030'; x.beginPath(); x.arc(s.x,s.y,s.r,0,6.28); x.fill(); } }
+  } x.restore(); x.globalAlpha=1; x.globalCompositeOperation='source-over'; }
+function shardsAt(c,cols,n,l){ const ps=[]; for(let i=0;i<n;i++){ const a=Math.random()*6.283, s=3+Math.random()*5; ps.push({x:c.x,y:c.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-1.5,rot:a,vr:(Math.random()-0.5)*0.4,l:(l||9)*(0.6+Math.random()*0.8),c:cols[i%cols.length]}); } gfxPush({kind:'shards',ps,life:22}); }
+{ const fb0=fxBurst; fxBurst=function(u,el){ fb0(u,el); if(!B||!isFoe(u)||!gfxFull()) return; const c=foeCenter(u); const rgb=EL_RGB[el]||EL_RGB.phys; const big=u.sz||120;
+    gfxPush({kind:'flash',x:c.x,y:c.y,r:big*0.9,rgb,life:16}); gfxPush({kind:'shock',x:c.x,y:u.y-6,rgb,life:18});
+    if(B.curAb&&B.curAb.k==='spell') gfxPush({kind:'glyph',x:u.x,y:u.y-4,r:Math.min(100,big*0.6),rgb,life:34});
+    if(el==='fire'){ const ps=[]; for(let i=0;i<8;i++) ps.push({x:c.x+(Math.random()-0.5)*40,y:c.y-10,vx:(Math.random()-0.5)*0.6,vy:-0.9-Math.random()*0.6,r:6+Math.random()*6}); gfxPush({kind:'smoke',ps,life:34}); fxParts(c.x,c.y+10,['#ffd060','#ff8020','#fff0a0'],22,{sp:3,g:-0.1,r:3,life:30,up:1}); }
+    else if(el==='ice') shardsAt(c,['#e8faff','#a8e0ff','#ffffff'],14,11);
+    else if(el==='volt'){ gfxPush({kind:'arcs',x:c.x,y:c.y,life:12}); B._flash=4; B._flashCol='#fff8a0'; }
+    else if(el==='holy'){ shardsAt(c,['#fffbe0','#ffe890'],10,7); B._flash=3; B._flashCol='#fff8e0'; }
+    else if(el==='dark') gfxPush({kind:'vortex',x:c.x,y:c.y,r:big*0.6,n:18,life:24});
+    else if(el==='water'){ shardsAt(c,['#a8d8ff','#ffffff','#5aa8ff'],16,6); gfxPush({kind:'shock',x:c.x,y:u.y-6,rgb,life:16}); } }; }
+const CLS_RGB={blade:'255,220,140',vanguard:'180,210,255',scout:'160,255,170',brawler:'255,160,90',machinist:'255,200,90',shade:'190,120,255',arcanist:'150,200,255',acolyte:'255,250,210',starseer:'210,180,255'};
+{ const fs0=fxSlash; fxSlash=function(u){ fs0(u); if(!B||!isFoe(u)||!gfxFull()) return; const c=foeCenter(u); const a=B.acting; const ab=B.curAb;
+    const rgb=ab&&ab.el?(EL_RGB[ab.el]||EL_RGB.phys):(a&&a.cls&&CLS_RGB[a.cls])||'255,255,255';
+    if(ab&&ab.k==='skill'){ gfxPush({kind:'swoosh',x:c.x,y:c.y,r:Math.min(80,(u.sz||120)*0.45),rot:Math.random()*0.8-0.4,rgb,life:14}); gfxPush({kind:'flash',x:c.x,y:c.y,r:60,rgb,life:9}); }
+    else gfxPush({kind:'flash',x:c.x,y:c.y,r:44,rgb:'255,255,255',life:7}); }; }
+// crits shake the air
+{ const fn0=fxNum; fxNum=function(u,txt,col){ fn0(u,txt,col); if(!B||!gfxFull()) return; if(isFoe(u)&&(col==='#ffd040')){ const c=foeCenter(u); gfxPush({kind:'shock',x:c.x,y:u.y-4,rgb:'255,220,90',life:16}); B._flash=3; B._flashCol='#ffe8a0'; }
+    if(!isFoe(u)){ const card=document.querySelector(`.bcard[data-id="${u.id}"]`); if(card&&/^\+/.test(String(txt))){ card.classList.remove('fx-heal'); void card.offsetWidth; card.classList.add('fx-heal'); setTimeout(()=>card.classList.remove('fx-heal'),900); } } }; }
+// casting glow on the hero's card
+{ const da0=doAbility; doAbility=async function(u,ab,t){ if(B&&u&&!isFoe(u)){ const card=document.querySelector(`.bcard[data-id="${u.id}"]`); if(card){ const el=ab.el||(ab.k==='spell'?'holy':'phys'); card.style.setProperty('--fxc',`rgb(${EL_RGB[el]||EL_RGB.phys})`); card.classList.remove('fx-cast'); void card.offsetWidth; card.classList.add('fx-cast'); setTimeout(()=>card.classList.remove('fx-cast'),700); } } return da0(u,ab,t); }; }
+// a soft, blurred copy of the battle scene fills the space behind the party panel
+{ const sb0=startBattle; startBattle=function(grp,opts){ const r=sb0.apply(this,arguments); try{ const el=$('battle'); if(el&&B){ let src=IMG['bg_'+B.bg]?`assets/bg_${B.bg}.webp`:''; if(!src){ try{ const k='bbgurl_'+B.bg; GFX[k]=GFX[k]||battleBg(B.bg,128,75).toDataURL('image/jpeg',0.7); src=GFX[k]; }catch(e){} } el.style.setProperty('--bbg',src?`url(${src})`:'none'); el.classList.toggle('gfx-on',gfxFull()); } }catch(e){} return r; }; }
+
+// ---------- overworld & dungeon lighting ----------
+const CLOUDS=[{x:10,y:20,r:9,s:0.00035},{x:60,y:50,r:12,s:0.00028},{x:110,y:80,r:10,s:0.0004},{x:40,y:95,r:8,s:0.00032},{x:90,y:10,r:11,s:0.0003}];
+{ const dv0=drawView; drawView=function(){ const t0=performance.now(); dv0(); if(!G||!VIEW.x) return; const x=VIEW.x, W=x.canvas.width, H=x.canvas.height; const t=performance.now();
+    if(G.mode==='world'){ if(gfxFull()){ const ts=32*(VIEW.zoom||1); const cam=typeof camNow==='function'?camNow(t):G.pos; x.save();
+        for(const c of CLOUDS){ const cx=((c.x+t*c.s)%(WW+30))-15, cy=c.y+Math.sin(t*0.0001+c.x)*3; const sx=(cx-cam.x)*ts+W/2, sy=(cy-cam.y)*ts+H/2, rr=c.r*ts; if(sx<-rr*1.6||sx>W+rr*1.6||sy<-rr||sy>H+rr) continue; const g=x.createRadialGradient(sx,sy,rr*0.2,sx,sy,rr*1.5); g.addColorStop(0,'rgba(10,20,40,0.26)'); g.addColorStop(1,'rgba(10,20,40,0)'); x.fillStyle=g; x.fillRect(sx-rr*1.6,sy-rr*1.6,rr*3.2,rr*3.2); }
+        // sun glints on water near the hero
+        x.globalCompositeOperation='lighter'; for(let i=0;i<14;i++){ const h=Math.sin(i*91.7+Math.floor(t/700)*13.1)*43758.5453; const fx=h-Math.floor(h); const h2=Math.sin(i*12.9+Math.floor(t/700)*7.7)*12345.678; const fy=h2-Math.floor(h2);
+          const tx=Math.floor(cam.x-W/ts/2+fx*W/ts), ty=Math.floor(cam.y-H/ts/2+fy*H/ts); if(wTile(tx,ty)!=='~') continue; const ph=(t%700)/700; const a=Math.sin(ph*Math.PI); const sx=(tx+0.3+fx*0.4-cam.x)*ts+W/2, sy=(ty+0.5-cam.y)*ts+H/2; x.globalAlpha=0.7*a; x.fillStyle='#fffbe8'; x.fillRect(sx-ts*0.12,sy-1,ts*0.24,2); x.fillRect(sx-1,sy-ts*0.08,2,ts*0.16); }
+        x.restore(); x.drawImage(sunCv(W,H,(typeof CUR_CONT==='undefined'||CUR_CONT!=='frost')),0,0); }
+      x.drawImage(vignetteCv(W,H,0.55),0,0); }
+    else if(G.mode==='dungeon'){ const fl=Math.sin(t*0.011)*0.02+Math.sin(t*0.027)*0.015; const k='dvig'+Math.round(fl*200); x.drawImage(gfxCache(k,W,H,(c,w,h)=>{ const g=c.createRadialGradient(w/2,h/2,Math.min(w,h)*(0.22+fl),w/2,h/2,Math.hypot(w,h)*0.55); g.addColorStop(0,'rgba(255,170,80,0.06)'); g.addColorStop(0.5,'rgba(10,5,20,0.18)'); g.addColorStop(1,'rgba(4,2,12,0.72)'); c.fillStyle=g; c.fillRect(0,0,w,h); }),0,0); }
+    const ms=performance.now()-t0; GFX.slow=ms>24?Math.min(60,GFX.slow+2):Math.max(0,GFX.slow-1); }; }
+PREF_KEYS.push('gfx');
+// defeated monsters burst into rising motes instead of just fading
+{ const ko0=onKO; onKO=function(t){ const r=ko0.apply(this,arguments); try{ if(B&&isFoe(t)&&gfxFull()){ const c=foeCenter(t); fxParts(c.x,c.y,['#fff4c0','#ffd070','#c8a0ff','#ffffff'],26,{sp:3.2,g:-0.06,r:3,life:30}); B.fx.push({kind:'flash',x:c.x,y:c.y,r:60,rgb:'255,240,200',t:0,life:10}); } }catch(e){} return r; }; }
 </script>
 </body></html>
