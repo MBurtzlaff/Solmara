@@ -265,7 +265,7 @@ h3{ text-shadow:0 0 8px rgba(255,220,140,0.35),1px 1px 0 #000; }
 // ---- 00_core.js ----
 // Shards of Solmara — core helpers
 const GAME_TITLE='Shards of Solmara';
-const GAME_VERSION='0.5.0';
+const GAME_VERSION='0.6.0';
 const PREFIX='sos_';
 let G=null;      // the game state (saved)
 let B=null;      // the current battle (not saved)
@@ -1507,8 +1507,8 @@ async function physHit(u,t,o){ if(!t||!uAlive(t)) return 0; if(!isFoe(t)) t=cove
   if(isFoe(u)){ u.lunge=6; sfx('ehit'); } else fxSlash(t);
   if(!chance(hit)){ bLog(`${u.name} misses ${t.name}.`); fxNum(t,'miss','#aaa'); sfx('miss'); await wait(200); return 0; }
   let atk=uAtk(u)*o.p; if(!isFoe(u)&&u.row==='back'&&!o.ranged) atk*=0.6; if(!isFoe(t)&&t.row==='back'&&isFoe(u)) atk*=0.65; if(!isFoe(u)&&u.row==='front'&&!o.ranged) atk*=1.1; if(!isFoe(u)) atk*=treeMod(u,'phys');
-  let d=atk-(o.pierce?0:uDef(t)*0.5); d=Math.max(1,d)*rnd(0.9,1.1); d*=elMult(t,o.el); if(tst.defend) d*=0.5; const cmb=o.isCounter?null:comboCheck(u,t,o.el,'phys'); if(cmb) d*=cmb.m; d*=dmgTakenMod(t);
-  let crit=false; if(o.crit||chance((isFoe(u)?0.05:cCrit(u))+(o.critAdd||0))){ d*=1.5; crit=true; }
+  let d=atk-(o.pierce?0:uDef(t)*(isFoe(u)?0.5:V6BAL.defK)); d=Math.max(1,d)*rnd(0.9,1.1); d*=elMult(t,o.el); if(tst.defend) d*=0.5; const cmb=o.isCounter?null:comboCheck(u,t,o.el,'phys'); if(cmb) d*=cmb.m; d*=dmgTakenMod(t);
+  let crit=false; if(o.crit||chance((isFoe(u)?0.05:cCrit(u))+(o.critAdd||0))){ d*=isFoe(u)?1.5:V6BAL.crit; crit=true; }
   d=Math.round(d); if(o.el&&elMult(t,o.el)===0){ bLog(`${t.name} is unharmed by ${ELEMS[o.el]}.`); fxNum(t,'0','#aaa'); return 0; }
   if(cmb) bLog(`<b class="combo">${cmb.label}</b>`); if(crit) bLog(`💥 Critical! ${u.name} → ${t.name}: <b>${d}</b>`); else bLog(`${u.name} → ${t.name}: <b>${d}</b>`); dmgUnit(t,d,crit?'#ffd040':isFoe(t)?'#fff':'#f66'); if(cmb&&cmb.after) cmb.after(); if(o.el&&isFoe(t)&&elMult(t,o.el)>1){ bLog(`It's weak to ${ELEMS[o.el]}!`); G.known[t.id]=G.known[t.id]||0.5; }
   sfx(crit?'crit':'hit');
@@ -1541,7 +1541,7 @@ async function enemyAct(f){ if(f.E.shift&&B.round%3===0&&!f._shifted){ f._shifte
 function endOfRound(){ const all=[...liveParty(),...liveFoes()]; for(const u of all){ const st=uSt(u); delete st.defend;
     if(st.poison){ const d=Math.max(1,Math.round(uMax(u)*(isFoe(u)?(u.boss?0.03:0.07):0.07))); u.hp=Math.max(isFoe(u)?0:1,u.hp-d); fxNum(u,d,'#a6f'); if(u.hp<=0) onKO(u); }
     if(st.burn&&u.hp>0){ const d=Math.max(1,Math.round(uMax(u)*(isFoe(u)?(u.boss?0.025:0.06):0.05))); u.hp=Math.max(isFoe(u)?0:1,u.hp-d); fxNum(u,d,'#f84'); bLog(`🔥 ${u.name} burns for ${d}.`); if(u.hp<=0) onKO(u); }
-    if(st.regen){ const h=Math.round(uMax(u)*0.08); u.hp=Math.min(uMax(u),u.hp+h); fxNum(u,'+'+h,'#6f6'); }
+    if(st.regen){ const h=Math.round(isFoe(u)||!u._regenHP?uMax(u)*0.08:uMax(u)*0.05+u._regenHP); u.hp=Math.min(uMax(u),u.hp+h); fxNum(u,'+'+h,'#6f6'); }
     for(const k of Object.keys(st)){ if(k==='coveredBy'||k==='stun'||k==='freeze') continue; if(typeof st[k]==='number'){ st[k]--; if(st[k]<=0) delete st[k]; } } if(!st.cover) delete st.coveredBy;
     const m=uMods(u); for(const k of Object.keys(m)){ m[k].t--; if(m[k].t<=0) delete m[k]; } }
   bRenderParty(); }
@@ -1550,7 +1550,7 @@ async function checkEnd(){ if(!B) return true; if(!liveFoes().length){ // phase 
     await wait(500); await victory(); return true; }
   if(!liveParty().length){ await wait(600); await defeat(); return true; } return false; }
 async function bossPhase2(f){ bLog('The light gathers…'); sfx('boss'); await talk(null,['<b>Archon Veyl</b>: "You think you have won? I AM the sun now!"','Veyl tears the shards from his chest. The false sun ignites!']); const nf=mkFoe(f.E.phase2); B.foes=[nf]; bLayout(); playMusic('boss'); bLog(`☀ <b>${nf.name}</b> appears!`); }
-async function victory(){ const foes=B.foes; let xp=0,gold=0; const drops=[]; for(const f of foes){ xp+=f.E.xp; gold+=f.E.gold; if(f.E.drop&&chance(f.E.drop[1])) drops.push(f.E.drop[0]); }
+async function victory(){ const foes=B.foes; let xp=0,gold=0; const drops=[]; for(const f of foes){ xp+=Math.round(f.E.xp*(typeof xpLvAdj==='function'?xpLvAdj(f.E):1)); gold+=f.E.gold; if(f.E.drop&&chance(f.E.drop[1])) drops.push(f.E.drop[0]); }
   if(hasScout()) gold=Math.round(gold*1.15); if(B.opts.arena) gold=0; v3OnVictory(foes); gold=Math.round(gold*rnd(0.9,1.1)); G.gold+=gold; for(const d of drops) invAdd(d); for(const f of foes) G.seenFoes[f.id]=1;
   const lines=[]; const ups=[]; for(const id of G.roster){ const c=G.chars[id]; const active=G.party.includes(id); const share=active&&c.hp>0?1:BENCH_XP; const u=gainXP(c,xp*share); if(u.length) ups.push([c,u]); }
   sfx('win'); playMusic('victory');
@@ -1919,7 +1919,7 @@ function openHelp(){ panel('❓ How to play',`<h3>Goal</h3><p>Recover the four S
 
 // ---- 11_save.js ----
 // ---------------- saves: autosave, 3 slots, export/import, migration ----------------
-const SAVE_VERSION=6;
+const SAVE_VERSION=7;
 const SLOT_KEY=i=>PREFIX+'slot'+i, AUTO_KEY=PREFIX+'auto';
 function serialize(){ const keep=JSON.parse(JSON.stringify(G,(k,v)=>k.startsWith('_')?undefined:v)); keep.v=SAVE_VERSION; keep.game=GAME_VERSION; keep.ts=Date.now(); for(const k of TRANSIENT_KEYS) delete keep[k]; if(!['world','town','dungeon'].includes(keep.mode)) keep.mode='world'; return keep; }
 // runtime-only flags (input locks etc.) must never be saved or restored: a save taken mid-step once kept busy=true and froze the party
@@ -2289,7 +2289,7 @@ function billboard(kind,th){ const key=kind+(th||''); if(BILL[key]) return BILL[
    case 'exit': glow(32,30,30,'rgba(255,250,210,0.95)'); glow(32,30,14,'rgba(255,255,255,0.9)'); break;
    case 'spring': p.e(32,56,28,7,'#203a6a'); p.e(32,55,24,5,'#3a8ae8'); p.e(30,54,12,2,'#a8e8ff'); p.r(29,30,6,24,'#8a8a9a'); p.e(32,30,9,3,'#9a9aaa'); glow(32,24,16,'rgba(140,220,255,0.7)'); p.r(31,14,2,14,'rgba(200,240,255,0.9)'); break;
    case 'trap': p.r(8,52,48,6,'#4a4a50'); for(let i=0;i<7;i++){ const bx=10+i*6.5; p.p([bx,53,bx+3,38,bx+6,53],'#d8d8e0'); p.p([bx+3,38,bx+6,53,bx+3,53],'#9a9aa8'); } break;
-   case 'torch': { const col={mine:'#ffb040',archive:'#70f0d8',spire:'#f8a8f8',citadel:'#ffe070'}[th]; p.r(28,34,8,18,'#5a4a3a'); p.r(26,32,12,4,'#8a7a5a'); { const c=rgbOf(col); glow(32,22,22,`rgba(${c[0]},${c[1]},${c[2]},0.55)`); } p.e(32,24,6,10,col); p.e(32,27,3.5,6,'#fff8d0'); break; }
+   case 'torch': { const col={mine:'#ffb040',archive:'#70f0d8',spire:'#f8a8f8',citadel:'#ffe070'}[th]||(()=>{ const t=(typeof DTHEME!=='undefined'&&DTHEME[th]&&DTHEME[th].torch)||[255,170,80]; return '#'+t.map(v=>Math.max(0,Math.min(255,v|0)).toString(16).padStart(2,'0')).join(''); })(); p.r(28,34,8,18,'#5a4a3a'); p.r(26,32,12,4,'#8a7a5a'); { const c=rgbOf(col); glow(32,22,22,`rgba(${c[0]},${c[1]},${c[2]},0.55)`); } p.e(32,24,6,10,col); p.e(32,27,3.5,6,'#fff8d0'); break; }
    case 'prop_mine': p.e(32,58,22,5,'rgba(0,0,0,0.45)'); p.r(14,26,26,30,'#8a5a2a'); for(const a of [28,40,50]) p.r(14,a,26,3,'#4a4a52'); p.r(20,26,2,30,'#6a401c'); p.r(30,26,2,30,'#6a401c'); p.r(40,44,16,12,'#9a7a4a'); p.r(40,44,16,2,'#c8a060'); p.p([42,44,48,38,54,44],'#7a7a84'); break;
    case 'prop_archive': p.e(32,58,22,5,'rgba(0,0,0,0.45)'); const bk=['#a83a3a','#3a6aa8','#3a8a5a','#c8a040','#7a4aa8']; for(let i=0;i<6;i++) p.r(14+(i%2)*4,52-i*6,30-(i%3)*4,6,bk[i%5]); p.r(38,40,14,16,'#4a7a8a'); p.c(45,38,3,'#9af8e8'); break;
    case 'prop_spire': p.e(32,58,22,5,'rgba(0,0,0,0.4)'); for(const [a,h,c] of [[22,34,'#a8e0f8'],[32,46,'#d8f8ff'],[42,28,'#c8a8f8'],[28,22,'#88c8f0']]){ p.p([a-5,58,a,58-h,a+5,58],c); p.p([a,58-h,a+5,58,a,58],shade(c,0.75)); } glow(32,30,20,'rgba(220,180,255,0.35)'); break;
@@ -4285,5 +4285,135 @@ const CLOUDS=[{x:10,y:20,r:9,s:0.00035},{x:60,y:50,r:12,s:0.00028},{x:110,y:80,r
 PREF_KEYS.push('gfx');
 // defeated monsters burst into rising motes instead of just fading
 { const ko0=onKO; onKO=function(t){ const r=ko0.apply(this,arguments); try{ if(B&&isFoe(t)&&gfxFull()){ const c=foeCenter(t); fxParts(c.x,c.y,['#fff4c0','#ffd070','#c8a0ff','#ffffff'],26,{sp:3.2,g:-0.06,r:3,life:30}); B.fx.push({kind:'flash',x:c.x,y:c.y,r:60,rgb:'255,240,200',t:0,life:10}); } }catch(e){} return r; }; }
+
+// ---- 28_v06.js ----
+// =================== v0.6.0: XP ramp, minimap, distinct spells, melee/caster balance, caster skills, scaling heals ===================
+// ---------- balance knobs (party only; the sim can tune them) ----------
+const V6BAL={phys:1.22,crit:1.75,defK:0.4,aoe:0.76,heal_pct_floor:0.6,heal_pct_k:4,regen_k:0.1,p_heal_floor:0.06,weakK:0.6,tankPhys:1.15,clsPhys:{blade:0.7,brawler:0.7,vanguard:1.0,scout:1.12},clsMag:{starseer:1.12,arcanist:0.94}};
+
+// ---------- 1) XP on the new continents ramps in instead of jumping 3.5x ----------
+function v6XpMult(L){ const k=Math.max(0,Math.min(1,(L-19)/27)); return 1+2.5*k; } // Lv19 ×1 … Lv46+ ×3.5 (same late-game pace as v0.5)
+for(const id in ENEMIES){ const e=ENEMIES[id]; if(!e||e.boss||e._v6xp||!(e.home==='frost'||e.home==='verdant')) continue; e._v6xp=1; e._xp05=e.xp; e.xp=Math.round(e.xp/V4_XP*v6XpMult(e.lv)); }
+// out-levelled foes on the new continents give less (never below 40%) so you can't race past a continent
+function xpLvAdj(E){ if(!E||E.boss||!(E.home==='frost'||E.home==='verdant')||!G) return 1; const P=G.party.map(id=>G.chars[id]).filter(Boolean); const avg=P.reduce((a,c)=>a+c.lv,0)/Math.max(1,P.length); const gap=avg-(E.lv||0)-2; return gap<=0?1:Math.max(0.4,1-0.07*gap); }
+
+// ---------- 2) dungeon minimap: bigger, brighter, tap it to open the full map ----------
+function v6MiniRect(W){ const R=4, cs=Math.max(8,Math.round(W/320*10)), S=(R*2+1)*cs; return {R,cs,S,ox:W-S-6,oy:6}; }
+drawMini2=function(x,fl,st,W){ const {R,cs,S,ox,oy}=v6MiniRect(W); x.save(); x.fillStyle='rgba(0,0,0,0.72)'; x.fillRect(ox-3,oy-3,S+6,S+6); x.strokeStyle='#e8c060'; x.lineWidth=1.5; x.strokeRect(ox-2.5,oy-2.5,S+5,S+5);
+  for(let dy=-R;dy<=R;dy++) for(let dx=-R;dx<=R;dx++){ const cx=G.dpos.x+dx, cy=G.dpos.y+dy; if(cx<0||cy<0||cx>=fl.W||cy>=fl.H) continue; if(!seenGet(st,fl,cx,cy)) continue; const t=dCell(fl,cx,cy); x.fillStyle=miniColor(t,st,cx,cy); x.fillRect(ox+(dx+R)*cs,oy+(dy+R)*cs,cs-1,cs-1); }
+  drawPlayerArrow(x,ox+R*cs+cs/2-0.5,oy+R*cs+cs/2-0.5,cs*0.55); x.fillStyle='#f8e070'; x.font='bold 9px Pixelify, monospace'; x.textAlign='right'; x.fillText('tap = map',ox+S,oy+S+12); x.restore(); };
+function v6MiniTap(ev){ try{ if(!G||G.mode!=='dungeon'||prefGet('minimap','on')!=='on'||MODALS.length) return; const cv=ev.currentTarget, r=cv.getBoundingClientRect(); const px=(ev.clientX-r.left)*cv.width/r.width, py=(ev.clientY-r.top)*cv.height/r.height; const m=v6MiniRect(cv.width);
+  if(px>=m.ox-6&&px<=m.ox+m.S+6&&py>=m.oy-6&&py<=m.oy+m.S+16){ ev.stopPropagation(); openAutomap(); } }catch(e){} }
+setTimeout(()=>{ const cv=document.getElementById('cv'); if(cv&&!cv._v6mini){ cv._v6mini=1; cv.addEventListener('click',v6MiniTap); } },0);
+{ const am0=openAutomap; openAutomap=function(){ const r=am0.apply(this,arguments); try{ const p=PANELS[PANELS.length-1]; if(p&&G&&G.mode==='dungeon'&&!p.querySelector('#v6-mini')){ const b=document.createElement('div'); b.className='row'; const on=()=>prefGet('minimap','on')==='on';
+      b.innerHTML=`<button class="btn" id="v6-mini">🧭 Corner minimap: <b>${on()?'On':'Off'}</b></button>`; const body=p.querySelector('.pbody')||p; body.insertBefore(b,body.firstChild); b.querySelector('#v6-mini').onclick=()=>{ prefSet('minimap',on()?'off':'on'); b.querySelector('b').textContent=on()?'On':'Off'; sfx('select'); redraw(); }; } }catch(e){} return r; }; }
+
+// ---------- 3) every look-alike spell gets its own job ----------
+const TRAIT_TXT={pierce:'◆ Piercing: ignores half of magic resistance.',pierce_aoe:'◆ Piercing: ignores a quarter of magic resistance.',exec:'◆ Finisher: +60% damage to foes under 40% HP.',echo:'◆ Echo: then strikes a random foe again for 50%.',refund:'◆ Efficient: refunds half its MP when it defeats a foe.',weaken:'◆ Sunder: leaves targets Hexed (take 20% more damage) for 2 rounds.',
+  shatter:'◆ Shatter: +60% damage to chilled or frozen foes.',leech:'◆ Siphon: heals the party for 15% of the damage dealt.',linger:'◆ Lingering: its ailment lasts 2 rounds longer.',cleanse:'◆ Cleansing: also cures ailments.',regen:'◆ Renewing: also adds Regen for 3 rounds.',
+  ward:'◆ Warding: also shields each target (absorbs about half your healing power).',spread:'◆ Spreading: also hits one more random foe for 60%.',cheap:'◆ Thrifty: the low-MP version.'};
+const V6_SPELL_TRAIT={glacier:'shatter',void_bolt:'leech',starlight:'spread',divine_wrath:'leech',pr_enchanter_a0:'weaken',ms_celerity_a:'cleanse',ms_arcana_a:'pierce',wither:'linger',event_horizon:'linger',sleep_mist:'linger'};
+function v6TraitFor(id,A){ if(V6_SPELL_TRAIT[id]) return V6_SPELL_TRAIT[id]; const dmg=['mag','drain'].includes(A.e), stat=['status','debuff','gravity','sgrav'].includes(A.e), heal=['heal','miracle'].includes(A.e);
+  const tier=/^pr_/.test(id)?'pr':/^gr_/.test(id)?'gr':/_exalted_/.test(id)?'ex':/_eternal_/.test(id)?'et':/_ascendant_/.test(id)?'as':null; if(!tier) return null;
+  if(dmg) return {pr:'pierce',gr:'echo',ex:'exec',et:'refund',as:'weaken'}[tier];
+  if(stat) return {pr:'linger',gr:A.t==='enemy'?'spread':'weaken',ex:'weaken',et:'cheap',as:'linger'}[tier];
+  if(heal) return {pr:'cleanse',gr:'regen',ex:'ward',et:'cheap',as:'regen'}[tier];
+  if(A.e==='revive') return {pr:'ward',gr:'regen',ex:'ward',et:'cheap',as:'regen'}[tier];
+  if(A.e==='buff'||A.e==='barrier') return {pr:'cleanse',gr:'ward',ex:'ward',et:'cheap',as:'regen'}[tier];
+  return null; }
+const V6_SPELL_BEFORE={};
+for(const id in AB){ const A=AB[id]; if(A.k!=='spell'||A._v6) continue; A._v6=1; V6_SPELL_BEFORE[id]={desc:A.desc,p:A.p,mp:A.mp}; const tr=v6TraitFor(id,A); if(!tr) continue; A.tr=tr;
+  if(tr==='pierce') A.pen=Math.max(A.pen||0,A.t==='enemies'?0.25:0.5); if(tr==='linger'){ if(A.st) A.st=[A.st[0],A.st[1],A.st[2]+2]; else if(A.dur) A.dur+=2; else A.st2=['slow',0.6,3]; } if(tr==='cleanse') A.cure=1; if(tr==='regen'&&A.e==='heal'&&!A.st) A.st=['regen',1,3];
+  if(tr==='linger'&&!A.st&&!A.dur&&A.st2) A.desc+=' Also slows.';
+  A.desc=(A.desc||'')+' '+TRAIT_TXT[tr==='pierce'&&A.t==='enemies'?'pierce_aoe':tr]; }
+// the three legendary forms say plainly which one is which
+for(const id in AB){ const A=AB[id]; if(!/^lg_/.test(id)||A._v6lg) continue; A._v6lg=1; const lab=/_exalted_/.test(id)?'Burst form: most power, most MP.':/_eternal_/.test(id)?'Thrifty form: less power, much less MP.':/_ascendant_/.test(id)?'Balanced form.':''; if(lab) A.desc=lab+' '+A.desc; }
+
+// ---------- 5) caster classes get real combat skills ----------
+Object.assign(AB,{
+ staff_strike:{name:'Arcane Staff',k:'skill',mp:0,t:'enemy',e:'mag',p:0.75,pen:0.6,el:null,mpGain:3,v6new:1,desc:'0 MP. A staff blow charged with magic (75% spell power, ignores 60% of magic resistance) that restores 3 MP.'},
+ holy_rod:{name:'Blessed Rod',k:'skill',mp:0,t:'enemy',e:'mag',p:0.8,pen:0.6,el:'holy',mpGain:3,v6new:1,desc:'0 MP. A holy rod strike (80% spell power, ignores 60% of magic resistance) that restores 3 MP.'},
+ star_rod:{name:'Comet Rod',k:'skill',mp:0,t:'enemy',e:'mag',p:0.72,pen:0.6,el:null,mpGain:3,v6new:1,desc:'0 MP. A rod strike trailing starlight (72% spell power, ignores 60% of magic resistance) that restores 3 MP.'},
+ mana_channel:{name:'Channel',k:'skill',mp:0,t:'self',e:'v6chan',pct:0.22,amp:1.25,v6new:1,desc:'Recover 22% of max MP and your next spell deals +25%.'},
+ overcharge:{name:'Overcharge',k:'skill',mp:4,t:'self',e:'v6amp',amp:1.6,v6new:1,desc:'Your next spell deals +60% (or heals +60%).'},
+ arcane_ward:{name:'Arcane Ward',k:'skill',mp:5,t:'ally',e:'barrier',p:0.9,v6new:1,desc:'Shield one ally: absorbs 90% of your healing power in damage for 3 rounds.'},
+ unravel:{name:'Unravel',k:'skill',mp:3,t:'enemy',e:'debuff',buf:{res:0.7},dur:3,v6new:1,desc:'Strip a foe\'s magic resistance by 30% for 3 rounds.'},
+ quickcast:{name:'Quickcast',k:'skill',mp:6,t:'self',e:'buff',buf:{},st:['haste',1,3],v6new:1,desc:'Haste yourself for 3 rounds.'},
+ prayer:{name:'Prayer',k:'skill',mp:0,t:'self',e:'v6chan',pct:0.2,amp:1.25,cure:1,v6new:1,desc:'Recover 20% of max MP, shake off ailments, and your next spell or heal is +25%.'},
+ sacred_ward:{name:'Sacred Ward',k:'skill',mp:7,t:'allies',e:'barrier',p:0.55,v6new:1,desc:'Shield the whole party: each absorbs 55% of your healing power in damage for 3 rounds.'},
+ mark_of_judgment:{name:'Mark of Judgment',k:'skill',mp:4,t:'enemy',e:'debuff',buf:{def:0.8,res:0.8},dur:3,v6new:1,desc:'A foe\'s defense and magic resistance drop 20% for 3 rounds.'},
+ devotion:{name:'Devotion',k:'skill',mp:5,t:'self',e:'v6amp',amp:1.6,v6new:1,desc:'Your next heal or spell is +60%.'},
+ star_chart:{name:'Star Chart',k:'skill',mp:2,t:'enemy',e:'scan',buf:{res:0.85,def:0.9},dur:3,v6new:1,desc:'Read a foe\'s fate: reveals it and lowers its magic resistance 15% and defense 10% for 3 rounds.'},
+ astral_ward:{name:'Astral Ward',k:'skill',mp:8,t:'allies',e:'barrier',p:0.5,v6new:1,desc:'Shield the whole party: each absorbs 50% of your healing power for 3 rounds.'},
+ field_dressing:{name:'Field Dressing',k:'skill',mp:3,t:'ally',e:'heal',p:1.3,v6agi:1,v6new:1,desc:'Bandage one ally for 130% of (healing power + AGI) — a scout\'s quick hands count (at least 6% of their max HP).'},
+});
+const V6_CLASS_SKILLS={arcanist:[[1,'staff_strike'],[4,'mana_channel'],[8,'unravel'],[12,'arcane_ward'],[18,'overcharge'],[24,'quickcast']],
+  acolyte:[[1,'holy_rod'],[4,'prayer'],[9,'mark_of_judgment'],[14,'sacred_ward'],[20,'devotion']],
+  starseer:[[1,'star_rod'],[4,'star_chart'],[8,'mana_channel'],[12,'quickcast'],[18,'astral_ward'],[24,'overcharge']],
+  scout:[[5,'field_dressing']]};
+for(const k in V6_CLASS_SKILLS){ const C=CLASSES[k]; if(!C) continue; for(const e of V6_CLASS_SKILLS[k]) if(!C.abil.some(a=>a[1]===e[1])) C.abil.push(e); }
+// class passives (always on, no slot): shown on the skill-kit screen
+const V6_PASSIVES={arcanist:[[10,'Mana Flow','Regain 4% of max MP each round.',{}],[20,'Arcane Focus','+6% spell damage.',{spell:0.06}]],
+  acolyte:[[10,'Mana Flow','Regain 4% of max MP each round.',{}],[20,'Grace','+8% healing.',{heal:0.08}]],
+  starseer:[[10,'Mana Flow','Regain 4% of max MP each round.',{}],[20,'Fate Sight','+4% critical chance.',{crit:0.04}]]};
+function v6Passives(c){ return (V6_PASSIVES[c&&c.cls]||[]).filter(p=>c.lv>=p[0]); }
+{ const ta0=treeAdd; treeAdd=function(c,k){ let v=ta0(c,k); if(c&&!isFoe(c)&&c.cls&&V6_PASSIVES[c.cls]) for(const p of v6Passives(c)) if(p[3][k]) v+=p[3][k]; return v; }; }
+{ const er0=endOfRound; endOfRound=function(){ er0(); if(!B) return; for(const c of liveParty()){ if(v6Passives(c).some(p=>p[1]==='Mana Flow')&&c.mp<maxMP(c)){ const m=Math.max(1,Math.round(maxMP(c)*0.04)); c.mp=Math.min(maxMP(c),c.mp+m); } } bRenderParty(); }; }
+
+// ---------- 6) heals scale with healing power ----------
+function v6PctHeal(u,tg,A){ return Math.round(maxHP(tg)*A.pct*V6BAL.heal_pct_floor+healPower(u)*A.pct*V6BAL.heal_pct_k); }
+function v6HealPow(u,A){ return healPower(u)+(A&&A.v6agi?stat(u,'agi')*A.v6agi:0); }
+function v6HealAmt(u,tg,A){ return A.pct?v6PctHeal(u,tg,A):Math.max(Math.round(v6HealPow(u,A)*A.p),Math.round(maxHP(tg)*V6BAL.p_heal_floor)); }
+const V6_HEAL_BEFORE={};
+for(const id in AB){ const A=AB[id]; if(A.e!=='heal'||!A.pct||A._v6h) continue; A._v6h=1; V6_HEAL_BEFORE[id]={pct:A.pct,desc:A.desc}; const fl=Math.round(A.pct*V6BAL.heal_pct_floor*100), k=+(A.pct*V6BAL.heal_pct_k).toFixed(1);
+  A.desc=(A.desc||'').replace(/(recovers?|heals?|Heal)( the whole party| yourself)? ?\d+% of (max HP|their max HP)/i,(m,a,b)=>`${a}${b||''} ${fl}% of max HP + ${k}× healing power`); if(!/healing power/.test(A.desc)) A.desc+=` Heals ${fl}% of max HP + ${k}× healing power.`; }
+function healEst(c,A){ if(!A||!c) return 0; const P=(typeof partyChars==='function'?partyChars():[c]).filter(Boolean); const avg=P.reduce((a,x)=>a+maxHP(x),0)/Math.max(1,P.length); const tg={...c}; if(A.e==='heal'){ if(A.pct) return Math.round(avg*A.pct*V6BAL.heal_pct_floor+healPower(c)*A.pct*V6BAL.heal_pct_k); return Math.round(Math.max(v6HealPow(c,A)*A.p,avg*V6BAL.p_heal_floor)); }
+  if(A.e==='revive') return Math.round(avg*(A.p||0.4)+healPower(c)*0.5); if(A.e==='barrier') return Math.round(healPower(c)*A.p); return 0; }
+for(const id in AB){ const A=AB[id]; if(A.e==='revive'&&!A._v6r){ A._v6r=1; A.desc=(A.desc||'')+' Plus 0.5× healing power.'; } if(A.e==='miracle'&&!A._v6r){ A._v6r=1; A.desc=(A.desc||'')+' Everyone standing also heals 0.6× healing power.'; } }
+{ const al0=abLine; abLine=function(c,a,book){ let h=al0.apply(this,arguments); const A=AB[a]; try{ const n=healEst(c,A); if(n) h=h.replace(/<\/div>$/,` <span class="good tiny">≈${n} HP for ${escapeHtml(c.name)} now</span></div>`); }catch(e){} return h; }; }
+{ const ab0=abilityList; abilityList=function(c,list,title){ const L=list.map(([id,a])=>{ const n=healEst(c,a); return n?[id,{...a,desc:a.desc+` (≈${n} HP)`}]:[id,a]; }); return ab0.call(this,c,L,title); }; }
+
+// ---------- 4) balance + all the new mechanics, in the ability / hit pipeline ----------
+let V6_CUR=null;
+{ const p0=physHit; physHit=async function(u,t,o){ if(u&&!isFoe(u)&&o){ o={...o,p:(o.p||1)*V6BAL.phys*(u.cls==='vanguard'?V6BAL.tankPhys:1)*(V6BAL.clsPhys[u.cls]||1)}; /* v0.6: a weapon's own element only ever helps — vs resistant/immune foes it hits as neutral (the frost-town ice weapons did 0 to frost foes) */ if(o.el&&o.el===weaponEl(u)&&t&&isFoe(t)&&elMult(t,o.el)<1) o.el=null; } return p0.call(this,u,t,o); }; }
+{ const m0=magHit; magHit=async function(u,t,p,el){ if(u&&!isFoe(u)&&B){ const A=B.curAb; if(A&&A.k==='spell'&&A.t==='enemies') p*=V6BAL.aoe; p*=u.cls==='starseer'?(u.lv<20?0.68:u.lv<35?1.05:1.2):(V6BAL.clsMag[u.cls]||1); if(el&&t&&isFoe(t)){ const em=elMult(t,el); if(em>1) p*=(1+(em-1)*V6BAL.weakK)/em; } if(A&&t){ const hpf=t.hp/(t.maxhp||uMax(t)||1); if(A.tr==='exec'&&hpf<0.4) p*=1.6; const st=uSt(t); if(A.tr==='shatter'&&(st.chill||st.freeze)) p*=1.6; }
+      if(u._amp&&A&&(A.k==='spell')&&V6_CUR&&V6_CUR.u===u){ p*=u._amp; V6_CUR.ampUsed=1; } }
+    const d=await m0.call(this,u,t,p,el); if(V6_CUR&&V6_CUR.u===u) V6_CUR.dmg+=d||0; return d; }; }
+{ const da0=doAbility; doAbility=async function(u,ab,t){ if(!B||!u||isFoe(u)) return da0.apply(this,arguments); B.curAb=ab; const cur={u,ab,dmg:0,ampUsed:0}; const prev=V6_CUR; V6_CUR=cur; const alive0=liveFoes().length;
+  try{
+    if(ab.e==='v6chan'){ const m=Math.round(maxMP(u)*ab.pct); u.mp=Math.min(maxMP(u),u.mp+m); u._amp=Math.max(u._amp||1,ab.amp); if(ab.cure) cureAll(u); fxNum(u,'+'+m+' MP','#8cf'); bLog(`🔷 ${u.name} channels: +${m} MP, next spell +${Math.round((ab.amp-1)*100)}%.`); sfx('heal'); return; }
+    if(ab.e==='v6amp'){ u._amp=Math.max(u._amp||1,ab.amp); fxNum(u,'▲','#8cf'); bLog(`✨ ${u.name} gathers power: next spell +${Math.round((ab.amp-1)*100)}%.`); return; }
+    if(ab.e==='barrier'&&ab.t==='allies'){ for(const x of liveParty()){ const amt=Math.round(healPower(u)*ab.p); x._bar=Math.max(x._bar||0,amt); uSt(x).barrier=3; fxNum(x,'💠'+amt,'#8cf'); } bLog(`💠 ${u.name} shields the party.`); sfx('heal'); return; }
+    if(ab.e==='heal'){ const tg=ab.t==='allies'?liveParty():ab.t==='self'?[u]:[t].filter(x=>x&&uAlive(x)); const amp=(u._amp&&u._amp>1)?u._amp:1; if(amp>1) cur.ampUsed=1;
+      for(const x of tg){ healUnit(x,Math.round(v6HealAmt(u,x,ab)*amp)); if(ab.cure) cureAll(x); if(ab.st){ applyStatus(x,ab.st[0],1,ab.st[2]); if(ab.st[0]==='regen') x._regenHP=Math.round(healPower(u)*V6BAL.regen_k); } if(ab.buf) applyMods(x,ab.buf,ab.dur); }
+      if(ab.st2) for(const x of tg) applyStatus(x,ab.st2[0],1,ab.st2[2]); sfx('heal'); bRenderParty(); }
+    else await da0.apply(this,arguments);
+    if(!B) return;
+    // regen from buffs (Last Stand etc.) scales with the caster too
+    if(ab.st&&ab.st[0]==='regen'&&ab.e!=='heal'){ const tg=ab.t==='allies'?liveParty():ab.t==='self'?[u]:[t].filter(Boolean); for(const x of tg) x._regenHP=Math.round(healPower(u)*V6BAL.regen_k); }
+    if(ab.e==='revive'&&t&&uAlive(t)) healUnit(t,Math.round(healPower(u)*0.5));
+    if(ab.e==='miracle') for(const x of liveParty()) healUnit(x,Math.round(healPower(u)*0.6));
+    if(ab.mpGain){ u.mp=Math.min(maxMP(u),u.mp+ab.mpGain); fxNum(u,'+'+ab.mpGain+' MP','#8cf'); }
+    const tr=ab.tr; const foes=()=>liveFoes();
+    if(tr==='echo'||tr==='spread'){ const f=pick(foes().filter(x=>x!==t))||pick(foes()); if(f){ await wait(140); if(['mag','drain'].includes(ab.e)) await magHit(u,f,ab.p*(tr==='echo'?0.5:0.6),ab.el); else if(ab.st) tryStatus(f,ab.st); else if(ab.e==='debuff') applyMods(f,ab.buf,ab.dur); else if(ab.e==='gravity'&&!immune(f,'gravity')) dmgUnit(f,Math.max(1,Math.floor(f.hp*(f.boss?0.1:ab.p*0.6))),'#d8f'); } }
+    if(tr==='weaken'){ const tg=ab.t==='enemies'?foes():[t].filter(x=>x&&uAlive(x)); for(const f of tg) tryStatus(f,['hex',0.8,2]); }
+    if(tr==='refund'&&liveFoes().length<alive0){ const m=Math.ceil((ab.mp||0)/2); u.mp=Math.min(maxMP(u),u.mp+m); fxNum(u,'+'+m+' MP','#8cf'); bLog(`🔷 ${ab.name} refunds ${m} MP.`); }
+    if(tr==='leech'&&cur.dmg>0){ const h=Math.round(cur.dmg*0.15/Math.max(1,liveParty().length)); for(const x of liveParty()) healUnit(x,h); }
+    if(tr==='ward'){ const tg=ab.t==='allies'?liveParty():ab.t==='self'?[u]:[t].filter(x=>x&&uAlive(x)); for(const x of tg){ const amt=Math.round(healPower(u)*0.5); x._bar=Math.max(x._bar||0,amt); uSt(x).barrier=3; } }
+    if(tr==='cleanse'&&ab.e!=='heal'){ const tg=ab.t==='allies'?liveParty():ab.t==='self'?[u]:[t].filter(x=>x&&uAlive(x)&&!isFoe(x)); for(const x of tg) cureAll(x); }
+    if(tr==='regen'&&ab.e!=='heal'){ const tg=ab.t==='allies'?liveParty():[t].filter(x=>x&&uAlive(x)); for(const x of tg){ applyStatus(x,'regen',1,3); x._regenHP=Math.round(healPower(u)*V6BAL.regen_k); } }
+  } finally { if(cur.ampUsed) u._amp=1; V6_CUR=prev; } }; }
+{ const sb0=startBattle; startBattle=function(){ if(G) for(const c of partyChars()){ c._amp=1; delete c._regenHP; } return sb0.apply(this,arguments); }; }
+// skill kit: list class passives, and let "Best picks" value the new caster tools
+{ const ks0=kitScore; kitScore=function(a){ const A=AB[a]; if(A&&A.e==='v6chan') return 120; if(A&&A.e==='v6amp') return 95; if(A&&A.e==='barrier') return 110; if(A&&A.mpGain) return 130; return ks0(a); }; }
+{ const ok0=openSkillKit; openSkillKit=function(c,after){ const r=ok0.apply(this,arguments); try{ const ps=V6_PASSIVES[c.cls]; const p=PANELS[PANELS.length-1]; if(ps&&p&&!p.querySelector('.v6pas')){ const d=document.createElement('div'); d.className='card v6pas';
+      d.innerHTML=`<h3>Class passives (always on, no slot)</h3>${ps.map(x=>`<p class="${c.lv>=x[0]?'':'dim'}"><b>${x[1]}</b> (Lv ${x[0]})${c.lv>=x[0]?' ✓':''}: ${x[2]}</p>`).join('')}`; (p.querySelector('.pbody')||p).appendChild(d); } }catch(e){} return r; }; }
+
+// ---------- saves: v6 → v7 (new skills learned retroactively; they fill free kit slots) ----------
+MIGRATIONS[6]=function(s){ s._v7note=1; s.v=7; return s; };
+{ const ls0=loadState; loadState=function(obj){ const r=ls0.apply(this,arguments); if(G&&G._v7note){ delete G._v7note; for(const c of rosterChars()) syncKit(c,true); V6NOTE=()=>{ if(typeof say==='function') say(`<h2>✨ Shards v0.6</h2><p><b>Casters now have real skills</b> (staff strikes that restore MP, Channel, wards, debuffs and more), already learned for their level and added to free 🎯 skill-kit slots.</p><p>Look-alike spells now each do something different (marked ◆). Heals grow with healing power. Melee hits harder. XP on the Frost Isles and Verdant Reach now ramps up gently.</p>`); }; } return r; }; }
+
+// v0.6: elemental weapon notes explain the rule
+for(const k in ITEMS){ const it=ITEMS[k]; if(it.s==='weapon'&&it.el&&!it._v6el){ it._v6el=1; it.note=(it.note?it.note+' ':'')+'Bonus vs foes weak to '+ELEMS[it.el]+'; never worse than a plain hit.'; } }
 </script>
 </body></html>
