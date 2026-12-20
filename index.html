@@ -265,7 +265,7 @@ h3{ text-shadow:0 0 8px rgba(255,220,140,0.35),1px 1px 0 #000; }
 // ---- 00_core.js ----
 // Shards of Solmara — core helpers
 const GAME_TITLE='Shards of Solmara';
-const GAME_VERSION='0.6.0';
+const GAME_VERSION='0.7.0';
 const PREFIX='sos_';
 let G=null;      // the game state (saved)
 let B=null;      // the current battle (not saved)
@@ -1099,7 +1099,7 @@ function xpNeed(lv){ return Math.round(14*Math.pow(lv,2.1)+20*lv); }
 function newChar(id,o){ const C=CLASSES[o.cls]; const c={id,name:o.name,cls:o.cls,lv:1,xp:0,alloc:{str:0,int:0,agi:0,vit:0,spi:0},bonus:o.bonus||{},pts:0,path:null,disc:null,
    eq:{weapon:null,armor:null,shield:null,acc:null},row:o.row||'front',look:o.look,hp:1,mp:1,respecs:0};
   for(const s in (o.gear||{})) c.eq[s]=o.gear[s];
-  const L=o.lv||1; for(let i=1;i<L;i++){ c.lv++; c.pts+=PTS_PER_LV; }
+  const L=o.lv||1; for(let i=1;i<L;i++){ c.lv++; c.pts+=PTS_PER_LV; } c.pv=61;
   c.hp=maxHP(c); c.mp=maxMP(c); return c; }
 function cls(c){ return CLASSES[c.cls]; }
 function pathOf(c){ return c.path?cls(c).paths[c.path]:null; }
@@ -1461,7 +1461,7 @@ function retarget(a,u){ let t=a.target; const ab=a.ab&&AB[a.ab]; const tt=a.type
   if(a.type==='item'){ const it=ITEMS[a.item]; if(it.revive){ if(t&&!uAlive(t)) return t; return null; } if(it.dmg) return null; if(t&&uAlive(t)) return t; return liveParty()[0]; }
   if(tt==='enemy'){ if(!t||!uAlive(t)) t=pick(liveFoes()); return t; } if(tt==='ally'){ if(!t||!uAlive(t)) t=liveParty().sort((p,q)=>p.hp/maxHP(p)-q.hp/maxHP(q))[0]; return t; } if(tt==='ko'){ return t&&!uAlive(t)?t:null; } return t; }
 async function partyAct(a){ const u=a.actor; const t=retarget(a,u);
-  if(a.type==='attack'){ bLog(`⚔ ${u.name} attacks.`); await physHit(u,t,{p:1,el:weaponEl(u),ranged:cRanged(u)}); const w=u.eq.weapon&&ITEMS[u.eq.weapon]; if(w&&uAlive(t)){ if(w.stun&&chance(w.stun)) applyStatus(t,'stun',1,1); if(w.poison&&chance(w.poison)) applyStatus(t,'poison',1,4); } return; }
+  if(a.type==='attack'){ bLog(`⚔ ${u.name} attacks.`); await physHit(u,t,{p:1,el:weaponEl(u),ranged:cRanged(u),basic:1}); const w=u.eq.weapon&&ITEMS[u.eq.weapon]; if(w&&uAlive(t)){ if(w.stun&&chance(w.stun)) applyStatus(t,'stun',1,1); if(w.poison&&chance(w.poison)) applyStatus(t,'poison',1,4); } return; }
   if(a.type==='item'){ const it=ITEMS[a.item]; if(!invHas(a.item)){ bLog(`${u.name} reaches for a ${it.n}, but there are none left.`); return; } invAdd(a.item,-1); bLog(`🧪 ${u.name} uses ${it.n}.`); await useItemOn(it,t); return; }
   if(a.type==='ability'){ const ab=AB[a.ab]; if(ab.k==='spell'&&uSt(u).silence){ bLog(`🤐 ${u.name} is silenced!`); return; }
     if(ab.hpCost){ const c2=Math.ceil(maxHP(u)*ab.hpCost); if(u.hp<=c2){ bLog(`${u.name} is too hurt for ${ab.name}.`); return; } u.hp-=c2; } else { if(u.mp<ab.mp){ bLog(`${u.name} lacks the MP for ${ab.name}.`); return; } u.mp-=ab.mp; }
@@ -1554,7 +1554,7 @@ async function victory(){ const foes=B.foes; let xp=0,gold=0; const drops=[]; fo
   if(hasScout()) gold=Math.round(gold*1.15); if(B.opts.arena) gold=0; v3OnVictory(foes); gold=Math.round(gold*rnd(0.9,1.1)); G.gold+=gold; for(const d of drops) invAdd(d); for(const f of foes) G.seenFoes[f.id]=1;
   const lines=[]; const ups=[]; for(const id of G.roster){ const c=G.chars[id]; const active=G.party.includes(id); const share=active&&c.hp>0?1:BENCH_XP; const u=gainXP(c,xp*share); if(u.length) ups.push([c,u]); }
   sfx('win'); playMusic('victory');
-  for(const [c,u] of ups){ const last=u[u.length-1]; const learned=u.flatMap(x=>x.learned).map(a=>AB[a].name); lines.push(`⭐ <b>${escapeHtml(c.name)}</b> reached <b>Lv ${last.lv}</b> (+${PTS_PER_LV*u.length} stat, +${u.length} skill point${u.length>1?'s':''})${learned.length?` · learned <b>${learned.join(', ')}</b>`:''}${G.party.includes(c.id)?'':' <span class="dim">(bench)</span>'}`); }
+  for(const [c,u] of ups){ const last=u[u.length-1]; const learned=u.flatMap(x=>x.learned).map(a=>AB[a].name); lines.push(`⭐ <b>${escapeHtml(c.name)}</b> reached <b>Lv ${last.lv}</b> (+${u.reduce((t,x)=>t+(x.stat!=null?x.stat:PTS_PER_LV),0)} stat, +${u.reduce((t,x)=>t+(x.tree!=null?x.tree:1),0)} skill point${u.reduce((t,x)=>t+(x.tree!=null?x.tree:1),0)>1?'s':''})${learned.length?` · learned <b>${learned.join(', ')}</b>`:''}${G.party.includes(c.id)?'':' <span class="dim">(bench)</span>'}`); }
   const html=`<h2>Victory!</h2><p>+<b>${fmt(xp)}</b> XP each · +<b>${fmt(gold)}</b> gold${drops.length?` · found ${drops.map(d=>'<b>'+ITEMS[d].n+'</b>').join(', ')}`:''}</p>${B.v3lines&&B.v3lines.length?'<div class="ups">'+B.v3lines.join('<br>')+'</div>':''}${lines.length?'<div class="ups">'+lines.join('<br>')+'</div>':''}<p class="dim">Benched and fallen members get ${Math.round(BENCH_XP*100)}% XP.</p>`;
   await say(html,'Continue'); const r=B.res; const opts=B.opts; cleanupBattle(); r('win');
   if(!opts.noLevelPrompt) await levelPrompts(); }
@@ -1879,7 +1879,7 @@ const TIPS={
  battle:'<b>Battle.</b> Pick a command for each hero, then everyone acts in speed order. Spells hit weak spots hard (watch for "weak spot!"). ⚡ Auto makes everyone left attack. ◀ Undo changes the previous hero\'s order.',
  dungeon:'<b>Dungeons.</b> ▲ steps forward, ◀ ▶ turn, ▼ turns around (you can also swipe). Tap 🗺 Map for the automap. Find the key, open the locked door, and beat the boss. Springs 💧 heal and save.',
  party:'<b>Your party.</b> Up to 4 travel together; others wait on the bench and get half XP. Tap a portrait at the bottom to see gear, stats and paths. Swap members at an inn, at camp or at a spring.',
- levelup:'<b>Level up!</b> Each level gives 2 stat points to spend (tap a portrait, then ＋). At Lv 4 every hero picks one of two paths, and at Lv 9 a discipline. Each choice locks out the others.',
+ levelup:'<b>Level up!</b> Each level gives stat points (2 per level to Lv35) to spend (tap a portrait, then ＋). At Lv 4 every hero picks one of two paths, and at Lv 9 a discipline. Each choice locks out the others.',
 };
 function tip(k){ if(prefGet('tips','on')!=='on') return; const seen=(prefGet('tips_seen','')||'').split(','); if(seen.includes(k)) return; seen.push(k); prefSet('tips_seen',seen.join(','));
   setTimeout(()=>{ const el=$('tipcard'); el.innerHTML=`<div>${TIPS[k]}</div><div class="row"><button class="btn primary" id="tip-ok">Got it</button><button class="btn" id="tip-off">Turn tips off</button></div>`; el.classList.remove('hidden');
@@ -1919,7 +1919,7 @@ function openHelp(){ panel('❓ How to play',`<h3>Goal</h3><p>Recover the four S
 
 // ---- 11_save.js ----
 // ---------------- saves: autosave, 3 slots, export/import, migration ----------------
-const SAVE_VERSION=7;
+const SAVE_VERSION=8;
 const SLOT_KEY=i=>PREFIX+'slot'+i, AUTO_KEY=PREFIX+'auto';
 function serialize(){ const keep=JSON.parse(JSON.stringify(G,(k,v)=>k.startsWith('_')?undefined:v)); keep.v=SAVE_VERSION; keep.game=GAME_VERSION; keep.ts=Date.now(); for(const k of TRANSIENT_KEYS) delete keep[k]; if(!['world','town','dungeon'].includes(keep.mode)) keep.mode='world'; return keep; }
 // runtime-only flags (input locks etc.) must never be saved or restored: a save taken mid-step once kept busy=true and froze the party
@@ -2075,7 +2075,7 @@ function showTitle(){ stopMusic(); G=null; B=null; closeAllPanels(); closeAllMod
   t.innerHTML=`<div class="titlebox"><img class="titleart" src="${art}"><h1>Shards of<br>Solmara</h1><p class="sub">An old-school quest of dungeons, companions and hard choices</p>
    <div class="col">${auto?`<button class="btn big primary ti-cont" id="ti-cont">▶ Continue<small>${typeof continueLine==='function'?continueLine(last):summary(auto)}</small></button>`:''}
    <button class="btn big ${auto?'':'primary'}" id="ti-new">✦ New game</button><button class="btn big" id="ti-load">📂 Load / import</button>
-   <div class="row"><button class="btn" id="ti-set">⚙ Settings</button><button class="btn" id="ti-help">❓ How to play</button></div></div><p class="dim tiny">v${GAME_VERSION}</p></div>`;
+   <div class="row"><button class="btn" id="ti-set">⚙ Settings</button><button class="btn" id="ti-help">❓ How to play</button></div></div><p class="dim">Version ${GAME_VERSION}</p></div>`;
   if(auto) $('ti-cont').onclick=()=>{ audUnlock(); try{ loadState(auto); toast(`Welcome back! (${last.label})`); }catch(e){ toast('That save could not load: '+e.message); openLoadMenu(true); } };
   $('ti-new').onclick=()=>{ audUnlock(); openCreate(); }; $('ti-load').onclick=()=>{ audUnlock(); openLoadMenu(true); }; $('ti-set').onclick=()=>openSettings(); $('ti-help').onclick=()=>openHelp();
   AUD.want='title'; if(AUD.unlocked) playMusic('title'); }
@@ -2126,7 +2126,7 @@ window.addEventListener('load',boot);
 
 // ---- 16_gfx.js ----
 // ---------------- v0.2 graphics: painted assets, raycast dungeons, 32px overworld ----------------
-const ASSETS=["bg_arena","bg_cave","bg_coast","bg_crystal","bg_desert","bg_fields","bg_icecave","bg_isle","bg_jungle","bg_snow","bg_star","bg_temple","bg_water","en_archguard","en_beetle","en_bloomqueen","en_bookwyrm","en_cavebat","en_chimera","en_clerk","en_crab","en_dartfrog","en_frostwisp","en_frozenknight","en_gel","en_gladiator","en_glassgolem","en_harpy","en_inkling","en_ironmaw","en_jackal","en_jadesentinel","en_jaguar","en_kobold","en_mantis","en_newt","en_nulleye","en_python","en_revenant","en_rimehag","en_rimewolf","en_scarab","en_scholar","en_shardknight","en_skaldrun","en_sporecap","en_sprite","en_thornrat","en_toad","en_veyl","en_veyl2","en_vinestalker","en_voidhound","en_walrok","en_warden","en_wisp","en_witch","en_wraith","en_wurm","en_yeti","fl_archive","fl_citadel","fl_mine","fl_rime","fl_spire","fl_temple","in_armor","in_circle","in_inn","in_item","in_ship","in_temple","in_weapon","ow_bush0","ow_bush1","ow_bush2","ow_cactus","ow_cry0","ow_cry1","ow_cry2","ow_crys0","ow_crys1","ow_dead0","ow_dead1","ow_dun_archive","ow_dun_barrow","ow_dun_bloomtemple","ow_dun_citadel","ow_dun_deepwell","ow_dun_ember","ow_dun_grotto","ow_dun_mine","ow_dun_rimeheart","ow_dun_sinkhole","ow_dun_spire","ow_dun_thicket","ow_dun_wolfden","ow_flow0","ow_gate","ow_lily0","ow_mtn0","ow_mtn1","ow_mtn2","ow_mtn3","ow_oak0","ow_oak1","ow_oak2","ow_oak3","ow_palm0","ow_palm1","ow_pine0","ow_pine1","ow_pine2","ow_pine3","ow_reed0","ow_reed1","ow_reed2","ow_rock0","ow_rock1","ow_rock2","ow_rock3","ow_shrine","ow_shrine_circle","ow_town_brindle","ow_town_corlan","ow_town_hvitmark","ow_town_kessrin","ow_town_mirelow","ow_town_mossgate","ow_town_ostry","ow_town_qadir","ow_town_skarnhold","ow_town_sulani","ow_town_sunroot","ow_town_vessa","ow_volc0","ow_volc1","pt_beggar","pt_brannoc","pt_dace","pt_harrow","pt_hero1","pt_hero2","pt_hero3","pt_hero4","pt_hero5","pt_hero6","pt_hesk","pt_ilun","pt_kaz","pt_maren","pt_marta","pt_merchant","pt_nell","pt_odo","pt_oriel","pt_orrin","pt_pell","pt_pitmaster","pt_sahra","pt_tamsin","pt_tolli","pt_vex","pt_veyl","pt_ysolde","title","town_brindle","town_corlan","town_hvitmark","town_kessrin","town_mirelow","town_mossgate","town_ostry","town_qadir","town_skarnhold","town_sulani","town_sunroot","town_vessa","tx_archive","tx_citadel","tx_door","tx_mine","tx_rime","tx_spire","tx_temple"];
+const ASSETS=["bg_arena","bg_cathedral","bg_cave","bg_coast","bg_crystal","bg_desert","bg_fields","bg_icecave","bg_isle","bg_jungle","bg_sky","bg_snow","bg_star","bg_tempest","bg_temple","bg_umbral","bg_water","en_aethersentinel","en_aethon","en_archguard","en_beetle","en_bellwarden","en_bloomqueen","en_bonestag","en_bookwyrm","en_cavebat","en_chimera","en_cirrusdrake","en_clerk","en_crab","en_crowfolk","en_dartfrog","en_eclipsemoth","en_frostwisp","en_frozenknight","en_gel","en_gladiator","en_glassgolem","en_gloamhound","en_harpy","en_hollowmonk","en_inkling","en_ironmaw","en_jackal","en_jadesentinel","en_jaguar","en_kobold","en_lanternwraith","en_mantis","en_morvaine","en_newt","en_nulleye","en_python","en_revenant","en_rimehag","en_rimewolf","en_scarab","en_scholar","en_shardknight","en_skaldrun","en_skyray","en_sporecap","en_sprite","en_starknight","en_stormgriffon","en_stormkin","en_sylph","en_thornrat","en_thunderhead","en_toad","en_tombgolem","en_veyl","en_veyl2","en_vinestalker","en_voidhound","en_walrok","en_warden","en_wisp","en_witch","en_wraith","en_wurm","en_yeti","fl_archive","fl_cathedral","fl_citadel","fl_mine","fl_rime","fl_spire","fl_tempest","fl_temple","in_airship","in_armor","in_circle","in_inn","in_item","in_ship","in_temple","in_weapon","ow_bush0","ow_bush1","ow_bush2","ow_cactus","ow_cry0","ow_cry1","ow_cry2","ow_crys0","ow_crys1","ow_dead0","ow_dead1","ow_dun_archive","ow_dun_barrow","ow_dun_bloomtemple","ow_dun_cathedral","ow_dun_citadel","ow_dun_deepwell","ow_dun_ember","ow_dun_grotto","ow_dun_mine","ow_dun_rimeheart","ow_dun_sinkhole","ow_dun_spire","ow_dun_tempest","ow_dun_thicket","ow_dun_wolfden","ow_flow0","ow_gate","ow_lily0","ow_mtn0","ow_mtn1","ow_mtn2","ow_mtn3","ow_oak0","ow_oak1","ow_oak2","ow_oak3","ow_palm0","ow_palm1","ow_pine0","ow_pine1","ow_pine2","ow_pine3","ow_reed0","ow_reed1","ow_reed2","ow_rock0","ow_rock1","ow_rock2","ow_rock3","ow_shrine","ow_shrine_circle","ow_town_brindle","ow_town_cirrel","ow_town_corlan","ow_town_galeport","ow_town_hvitmark","ow_town_kessrin","ow_town_lanternfall","ow_town_mirelow","ow_town_mossgate","ow_town_ostry","ow_town_qadir","ow_town_skarnhold","ow_town_sulani","ow_town_sunroot","ow_town_vessa","ow_town_vigil","ow_volc0","ow_volc1","pt_beggar","pt_brannoc","pt_dace","pt_harrow","pt_hero1","pt_hero2","pt_hero3","pt_hero4","pt_hero5","pt_hero6","pt_hesk","pt_ilun","pt_kaz","pt_maren","pt_marta","pt_merchant","pt_nell","pt_odo","pt_oriel","pt_orrin","pt_pell","pt_pitmaster","pt_sahra","pt_tamsin","pt_tolli","pt_vex","pt_veyl","pt_ysolde","title","town_brindle","town_cirrel","town_corlan","town_galeport","town_hvitmark","town_kessrin","town_lanternfall","town_mirelow","town_mossgate","town_ostry","town_qadir","town_skarnhold","town_sulani","town_sunroot","town_vessa","town_vigil","tx_archive","tx_cathedral","tx_citadel","tx_door","tx_mine","tx_rime","tx_spire","tx_tempest","tx_temple"];
 const IMG={}; let ASSETS_DONE=false;
 function loadImg(n){ return new Promise(r=>{ if(IMG[n]) return r(IMG[n]); const im=new Image(); im.decoding='async'; im.onload=()=>{ IMG[n]=im; r(im); }; im.onerror=()=>r(null); im.src='assets/'+n+'.webp'; }); }
 // critical art first (title + portraits), then the rest in the background. Every drawer falls back to procedural art.
@@ -2683,6 +2683,8 @@ function owGlow(r,col){ const key='glow'+r+col; if(OWS[key]) return OWS[key]; co
 function owCloud(){ if(OWS.cloud) return OWS.cloud; const W=360,H=200, cv=mkCanvas(W,H), x=cv.getContext('2d'); const R=seeded(99);
   for(let i=0;i<9;i++){ const cx=70+R()*220, cy=60+R()*80, r=40+R()*50; const g=x.createRadialGradient(cx,cy,0,cx,cy,r); g.addColorStop(0,'rgba(10,20,40,0.16)'); g.addColorStop(1,'rgba(10,20,40,0)'); x.fillStyle=g; x.fillRect(0,0,W,H); }
   OWS.cloud=cv; return cv; }
+// shore / deep water tint baked into chunks (v0.7: per continent)
+const OW_WT=[110,214,206,10,30,90];
 // animated water: 4 seamless 64px frames
 function owWater(fr){ const key='water'+fr; if(OWS[key]) return OWS[key]; const S=64, cv=mkCanvas(S,S), x=cv.getContext('2d'); const im=x.createImageData(S,S), d=new Uint32Array(im.data.buffer);
   for(let y=0;y<S;y++) for(let xx=0;xx<S;xx++){ const ph=fr/4; const n=pnoise(xx/8+ph*2,y/8,8,301)*0.5+pnoise(xx/16,y/16+ph,4,302)*0.5; const w=Math.sin((xx/S*2*Math.PI*2)+(y/S*2*Math.PI*3)+ph*2*Math.PI+n*3);
@@ -2699,7 +2701,7 @@ function owBake(cx,cy){ owPrep(); const S=OWV.SZ, X0=cx*S, Y0=cy*S; const cv=mkC
     const sd=owSD(u,v)+n1*0.42+n3*0.16+fj*0.05-0.06; const o=by*2*S+bx*2;
     if(sd>0){ blk[by*B+bx]=0; // water tint over the animated layer
       const s1=Math.min(1,sd/0.9), a1=0.62*(1-s1)*(1-s1); const s2=clamp((sd-0.8)/3.5,0,1), a2=0.5*s2;
-      const A=a1+a2*(1-a1); let r=0,g=0,b=0; if(A>0.001){ r=(110*a1+10*a2*(1-a1))/A; g=(214*a1+30*a2*(1-a1))/A; b=(206*a1+90*a2*(1-a1))/A; }
+      const A=a1+a2*(1-a1); let r=0,g=0,b=0; if(A>0.001){ r=(OW_WT[0]*a1+OW_WT[3]*a2*(1-a1))/A; g=(OW_WT[1]*a1+OW_WT[4]*a2*(1-a1))/A; b=(OW_WT[2]*a1+OW_WT[5]*a2*(1-a1))/A; }
       const px=((Math.round(A*255))<<24)|(b<<16)|(g<<8)|r; d[o]=d[o+1]=d[o+S]=d[o+S+1]=px>>>0;
       const fA=0.1+n3*0.06, fB0=0.22+n2*0.12; if(sd<fA&&n3>-0.3){ fa[by*B+bx]=230; foam=true; } else if(sd>fB0&&sd<fB0+0.07&&(n3+fj*0.3)>-0.12){ fb[by*B+bx]=170; foam=true; }
       continue; }
@@ -3387,6 +3389,7 @@ function openChar(id,after){ const c=G.chars[id]; const p=panel(escapeHtml(c.nam
      ${isComp?`<button class="btn big tb" id="ch-bg">🧭 Background<small>${bg?bg.name+': '+bg.desc:'Not chosen — pick one'}</small></button>`:''}</div>
     ${pend?`<button class="btn big primary wide" id="ch-choose">⭐ Choose a discipline now</button>`:''}
     <h3>Stats ${c.pts?`<span class="good">${c.pts} points to spend</span> <button class="btn small" id="ch-auto">Auto-spend</button>`:''}</h3>${STATS.map(statRow).join('')}
+    <p class="dim tiny">Stat points: 2 per level to Lv35, then 1 per level (+1 extra every 5th level). Skill points: 1 per level (+1 extra every 5th level from Lv30).</p>
     <div class="derived"><span>ATK <b>${cAtk(c)}</b></span><span>MAG <b>${cMag(c)}</b></span><span>DEF <b>${cDef(c)}</b></span><span>RES <b>${cRes(c)}</b></span><span>SPD <b>${cSpd(c)}</b></span><span>Crit <b>${Math.round(cCrit(c)*100)}%</b></span><span>Weight <b class="${weight(c)>2?'bad':''}">${weight(c)}</b></span></div>
     <p class="dim tiny">Every point of armor weight costs 1 speed. Heavy armor also cuts spell power by 15%.</p>
     <div class="card"><p>${rowEffectsHtml(c)}</p><button class="btn" id="ch-row">Switch to ${c.row==='front'?'back':'front'} row</button></div>
@@ -3404,7 +3407,7 @@ function openChar(id,after){ const c=G.chars[id]; const p=panel(escapeHtml(c.nam
 // ---- 🌳 skill tree ----
 function nodeLabel(n){ if(n.kind==='ab'){ const A=AB[n.ab]; return `${n.cap?'👑 ':''}<b>${A.name}</b> <span class="tag">${A.k}</span>${n.cap?' <span class="tag">capstone</span>':''}<br><span class="dim">${A.desc}</span>`; } return `<b>${n.name}</b> <span class="tag">passive</span><br><span class="dim">${n.desc} per rank</span>`; }
 function openTree(c,after){ const p=panel('🌳 '+escapeHtml(c.name)+' — skill tree','',{onBack:after}); const render=()=>{ const T=treeOf(c.cls); const tp=treePts(c); const ct=capTaken(c);
-  p.refresh(null,`<p><b class="good">${tp}</b> point${tp===1?'':'s'} to spend · earned ${treeEarned(c)} (1 per level after the first, +1 per story boss for everyone).</p>
+  p.refresh(null,`<p><b class="good">${tp}</b> point${tp===1?'':'s'} to spend · earned ${treeEarned(c)} (1 per level after the first, +1 bonus at every 5th level from Lv30, +1 per story boss for everyone).</p>
    <p class="dim tiny">Skills unlock at Lv 4, 7 and 12. Each branch's 👑 capstone needs 4 points in that branch, and <b>taking one capstone locks the other two</b>. The branch with the most points sets your stat growth. Points come back only at a temple (one free reset each).</p>
    ${T.map(br=>{ const spent=branchSpent(c,br.key); const main=c.path===br.key; const gr=Object.entries(br.gr||{}).map(([s,v])=>`<span class="${v>0?'good':'bad'}">${s.toUpperCase()} ${v>0?'+':''}${v}/lv</span>`).join(' ');
      return `<div class="card tree ${main?'chosen':''} ${ct&&ct!==br.key?'locked':''}"><h3>${br.name} <span class="dim">${spent} pts${main?' · main branch':''}</span></h3><p class="dim">${br.desc}<br>Main-branch growth: ${gr}${br.hpL?` <span class="${br.hpL>0?'good':'bad'}">HP ${br.hpL>0?'+':''}${br.hpL}/lv</span>`:''}${br.arm?' <span class="good">+heavy armor</span>':''}</p>
@@ -3516,13 +3519,14 @@ function openSettings(){ const sel=(k,d,opts)=>{ const v=prefGet(k,d); return `<
    ${sel('minimap','on',{label:'Dungeon minimap',v:[['on','On'],['off','Off']]})}
    ${sel('gfx','full',{label:'Visual effects',v:[['full','✨ Full'],['light','Light']]})}<p class="dim tiny">Full adds lighting, weather and particle effects. Light keeps the painted art but skips the extras (saves battery).</p>
    <div class="setrow"><span>Map zoom</span><div class="seg"><button class="btn small" data-z="-">－</button><b>${Math.round(VIEW.zoom*100)}%</b><button class="btn small" data-z="+">＋</button></div></div>
+   <div class="setrow"><span><b>${GAME_TITLE} v${GAME_VERSION}</b></span></div><p class="dim tiny" id="set-ver">${typeof v61VerLine==='function'?v61VerLine():''}</p><div class="row"><button class="btn" id="set-upd">🔄 Check for update</button></div>
    <div class="row"><button class="btn big primary" id="set-reset">↺ Reset to phone defaults</button></div>
    <div class="row"><button class="btn" id="set-errlog">🩺 Problem log</button></div>
    <p class="dim">Reset puts every setting back to how it shipped (Normal difficulty, Readable battles). Your saves are never touched. Pinch-zoom works on every screen.</p>
    <p class="dim">Silent switch: on iPhone the game follows the ring/silent switch.</p>`;
   const p=panel('⚙ Settings',body()); const bind=()=>{ p.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{ prefSet(b.dataset.k,b.dataset.v); applyPrefs(); sfx('select'); if(b.dataset.k==='tips'&&b.dataset.v==='on') prefSet('tips_seen',''); p.refresh(null,body()); bind(); });
     p.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>{ setZoom(VIEW.zoom*(b.dataset.z==='+'?1.25:0.8)); p.refresh(null,body()); bind(); });
-    p.querySelector('#set-reset').onclick=()=>{ resetPhoneDefaults(); p.refresh(null,body()); bind(); }; p.querySelector('#set-errlog').onclick=()=>openErrLog(); }; bind(); }
+    p.querySelector('#set-reset').onclick=()=>{ resetPhoneDefaults(); p.refresh(null,body()); bind(); }; const ub=p.querySelector('#set-upd'); if(ub) ub.onclick=async()=>{ ub.disabled=true; ub.textContent='Checking…'; try{ await v61CheckUpdate(true); }catch(e){} p.refresh(null,body()); bind(); }; p.querySelector('#set-errlog').onclick=()=>openErrLog(); }; bind(); }
 // ---- prompts and the one-time "what's new" ----
 { const lp0=levelPrompts; levelPrompts=async function(){ await lp0(); const who=rosterChars().filter(c=>c.lv>=4&&treePts(c)>0&&treeOf(c.cls).some(b=>b.nodes.some(n=>!treeWhyNot(c,n)))); if(who.length&&!B) toast(`🌳 ${who.map(c=>escapeHtml(c.name)).join(', ')} can learn new skills: 👥 Party → 🌳 Skill tree`); }; }
 { const ls0=loadState; loadState=function(obj){ const r=ls0.apply(this,arguments); if(G&&G._v4note){ delete G._v4note; setTimeout(async()=>{ const w=typeof choicesList==='function'?choicesList():[]; const big=w.some(([,x])=>x.some(y=>!y.startsWith('🌳'))); const v=await ask(`<h2>Shards v${GAME_VERSION}</h2><p>Your save was upgraded.</p><ul class="news"><li>🌳 Old paths are now <b>skill-tree branches</b>. Your points were placed in the same branch, and everyone gets <b>one free reset</b> at a temple.</li><li>📖 Spells now live in a <b>spellbook</b> (4 pages to start). Rewrite it at inns, springs or shrines.</li><li>⚔ Battles are slower and easier to follow — tap ⏩ for Fast, 📜 for the full log. Monsters are tougher; pick Story / Normal / Hard in ⚙ Settings.</li></ul>${w.length?`<h3>Choices waiting</h3><ul class="news">${w.map(([c,x])=>`<li><b>${escapeHtml(c.name)}</b> (Lv ${c.lv}): ${x.join(' · ')}</li>`).join('')}</ul><p class="dim">Spend them in 👥 Party → 🌳 Skill tree. Everyone also has one free reset at a temple.</p>`:''}`,big?[{label:'🌳 Open skill tree',value:1,cls:'primary'},{label:'Later',value:0}]:[{label:'OK',value:0,cls:'primary'}]); if(v) openTree(w[0][0]); },400); } return r; }; }
@@ -3538,10 +3542,15 @@ const LV_CAP=100, SOFT_LV=35;
 function xpMul(lv){ return lv<=4?1.0:lv<=20?1.2+0.03*lv:lv<=30?1.8+0.125*(lv-20):3.05; }
 function xpBase(lv){ return 14*Math.pow(lv,2.1)+20*lv; }
 function xpNeed(lv){ lv=Math.max(1,lv|0); if(lv<=SOFT_LV) return Math.round(xpBase(lv)*xpMul(lv)); return Math.round(xpBase(SOFT_LV)*xpMul(SOFT_LV)*(1+0.04*(lv-SOFT_LV))); }
+// v0.6.1 points: stat points 2/level to Lv35 (unchanged), then 1/level + 1 extra every 5th level (was 1 every other level).
+// Skill-tree points: 1/level + 1 extra at every 5th level from Lv30 (30,35,...,100). The tree total is derived from level, so it applies to old saves automatically.
+function v61StatPts(L){ return L<=SOFT_LV?PTS_PER_LV:(L%5===0?2:1); }
+function v61StatPtsOld(L){ return L<=SOFT_LV?PTS_PER_LV:(L%2===0?1:0); }
+function v61TreeBonus(L){ return L>=30&&L<=LV_CAP&&L%5===0?1:0; }
 function xpNeedOld(lv){ return Math.round(14*Math.pow(lv,2.1)+20*lv); }
 function gainXP(c,amt){ const ups=[]; c.xp+=Math.round(amt);
-  while(c.lv<LV_CAP&&c.xp>=xpNeed(c.lv)){ c.xp-=xpNeed(c.lv); const ohp=maxHP(c), omp=maxMP(c); const oldAb=abilities(c); c.lv++; c.pts+=c.lv<=SOFT_LV?PTS_PER_LV:(c.lv%2===0?1:0);
-    c.hp+=Math.max(0,maxHP(c)-ohp); c.mp+=Math.max(0,maxMP(c)-omp); const learned=abilities(c).filter(a=>!oldAb.includes(a)); ups.push({lv:c.lv,learned}); }
+  while(c.lv<LV_CAP&&c.xp>=xpNeed(c.lv)){ c.xp-=xpNeed(c.lv); const ohp=maxHP(c), omp=maxMP(c); const oldAb=abilities(c); c.lv++; const gs=v61StatPts(c.lv); c.pts+=gs;
+    c.hp+=Math.max(0,maxHP(c)-ohp); c.mp+=Math.max(0,maxMP(c)-omp); const learned=abilities(c).filter(a=>!oldAb.includes(a)); ups.push({lv:c.lv,learned,stat:gs,tree:1+v61TreeBonus(c.lv)}); }
   if(c.lv>=LV_CAP){ while(c.xp>=xpNeed(LV_CAP)){ c.xp-=xpNeed(LV_CAP); c.capBoons=(c.capBoons||0)+1; } }
   return ups; }
 // ---- stats: full growth to Lv35, then a quarter of it (high levels are mostly about choices) ----
@@ -3618,7 +3627,7 @@ function treeWhyNot(c,n){ if(treeRank(c,n.id)>=n.ranks) return 'Maxed'; if(n.grp
   if(n.cap){ const ct=capTaken(c); if(ct&&ct!==n.br) return '🔒 Locked: you took another capstone'; if(branchSpent(c,n.br)<n.need) return `Spend ${n.need} points in this branch first`; }
   if(n.apex){ const at=apexTaken(c); if(at&&at!==n.br) return '🔒 Locked: you took another Apex'; if(branchSpent(c,n.br)<n.need) return `Spend ${n.need} points in this branch first`; }
   if(treePts(c)<n.cost) return `Needs ${n.cost} point${n.cost>1?'s':''}`; return ''; }
-function treeEarned(c){ return Math.max(0,Math.min(c.lv,LV_CAP)-1)+((G&&G.bossPts)||0); }
+function treeEarned(c){ const L=Math.min(c.lv,LV_CAP); let b=0; for(let i=30;i<=L;i+=5) b++; return Math.max(0,L-1)+b+((G&&G.bossPts)||0); }
 // passives from nodes and from boons
 function treeAdd(c,k){ if(!c) return 0; let v=0; if(c.tree) for(const id in c.tree){ const n=treeNode(c,id); if(n&&n.kind==='pas'&&n.mods&&n.mods[k]) v+=n.mods[k]*c.tree[id]; }
   if(c.boons) for(const b in c.boons){ const B=BOONS[b]; if(B&&B[1][k]) v+=B[1][k]*c.boons[b]; } return v; }
@@ -3666,7 +3675,7 @@ function openBoons(c,after){ const p=panel('🎁 '+escapeHtml(c.name)+' — boon
   p.querySelectorAll('[data-boon]').forEach(b=>b.onclick=()=>{ if(takeBoon(c,b.dataset.boon)){ sfx('levelup'); autosaveSoon(); } render(); }); }; render(); }
 function openTree(c,after){ const p=panel('🌳 '+escapeHtml(c.name)+' — skill tree','',{onBack:after}); const render=()=>{ const T=treeOf(c.cls); const tp=treePts(c); const ct=capTaken(c), at=apexTaken(c); const nx=nextUnlock(c); const owed=boonsOwed(c);
   const sec=(id,label,html)=>`<h3 class="tsec" id="ts-${id}">${label}</h3>${html}`;
-  p.refresh(null,`<p><b class="good">${tp}</b> point${tp===1?'':'s'} to spend · earned ${treeEarned(c)} (1 per level after the first, +1 per story boss for everyone). Lv ${c.lv}/${LV_CAP}.</p>
+  p.refresh(null,`<p><b class="good">${tp}</b> point${tp===1?'':'s'} to spend · earned ${treeEarned(c)} (1 per level after the first, +1 bonus at every 5th level from Lv30, +1 per story boss for everyone). Lv ${c.lv}/${LV_CAP}.</p>
    <p class="dim tiny">${nx?`Next unlock at <b>Lv ${nx}</b>. `:''}There are far more nodes than points, so every point is a choice. Capstones (Lv12) and 🔱 Apexes (Lv30) each lock the other branches' ones. Points, promotions, masteries and boons come back at a temple (one free reset each).</p>
    <div class="row tjump">${[['br','Branches'],['promo','⭐ Promotion'],['mast','🏅 Mastery'],['leg','👑 Legendary'],['para','✦ Paragon']].map(([k,l])=>`<button class="btn small" data-jump="${k}">${l}</button>`).join('')}<button class="btn small ${owed?'primary':''}" id="tr-boons">🎁 Boons${owed?' ('+owed+')':''}</button></div>
    ${sec('br','Class branches',T.map(br=>{ const spent=branchSpent(c,br.key); const main=c.path===br.key; const gr=Object.entries(br.gr||{}).map(([s,v])=>`<span class="${v>0?'good':'bad'}">${s.toUpperCase()} ${v>0?'+':''}${v}/lv</span>`).join(' ');
@@ -4095,7 +4104,7 @@ openBestiary=function(){ const ids=Object.keys(G.seenFoes||{}).filter(id=>ENEMIE
   const tot=h=>Object.keys(ENEMIES).filter(id=>(ENEMIES[id].home||'main')===h).length;
   let html=`<p class="dim">${ids.length} of ${all} monsters met. Defeat a monster 3 times to learn its stats and weaknesses, 5 times for its loot. Numbers are for <b>${D.name}</b> difficulty.</p>`;
   if(!ids.length) html+='<p class="dim">Defeat monsters to fill the bestiary.</p>';
-  for(const h of ['main','frost','verdant']){ const L=groups[h]; if(!L) continue; html+=`<h3 class="bhead">${HOME_NAME[h]} <span class="dim">· ${L.length}/${tot(h)}</span></h3>`;
+  for(const h of Object.keys(HOME_NAME)){ const L=groups[h]; if(!L) continue; html+=`<h3 class="bhead">${HOME_NAME[h]} <span class="dim">· ${L.length}/${tot(h)}</span></h3>`;
     if(h==='main'){ html+=L.sort((a,b)=>ENEMIES[a].lv-ENEMIES[b].lv).map(card).join(''); continue; }
     const fams={}; for(const id of L){ const f=ENEMIES[id].fam||'Others'; (fams[f]=fams[f]||[]).push(id); }
     const order=Object.keys(fams).sort((a,b)=>(a==='Boss')-(b==='Boss')||Math.min(...fams[a].map(i=>ENEMIES[i].lv))-Math.min(...fams[b].map(i=>ENEMIES[i].lv)));
@@ -4167,7 +4176,7 @@ MIGRATIONS[5]=s=>{ // v0.5.0: every hero equips their best skills up to the new 
 { const r0=recruit; recruit=function(id){ r0(id); const c=G.chars[id]; if(c){ ensureV6(G); if(c.kit==null) autoKit(c); else syncKit(c,true); } }; }
 { const ls0=loadState; loadState=function(obj){ const r=ls0.apply(this,arguments); if(G&&G._v6note){ delete G._v6note; V6NOTE=()=>{ if(typeof say==='function') say(`<h2>🎯 Skill kits (v0.5)</h2><p>Skills now work like spells: each hero carries a limited number into battle. Everyone already has their <b>best skills equipped</b> — nothing was forgotten, and you can swap them at any inn, shrine or spring (👥 Party → hero → 🎯 Skill kit).</p><p>You start with 4 slots and get <b>+1 at Lv 16, 28 and 45</b> — the same bonus now applies to spellbook pages. New <b>Skill Manuals</b> (a new gear slot) give more slots, sold next to spellbooks and found with every unique spellbook.</p>`); }; } return r; }; }
 // the note shows at the first moment no dialog or battle is open (checked every 0.4 s), so it never lands on top of a fight or another message
-let V6NOTE=null; setInterval(()=>{ try{ if(!V6NOTE||!G||B||MODALS.length) return; const t=document.getElementById('title'); if(t&&!t.classList.contains('hidden')) return; const f=V6NOTE; V6NOTE=null; f(); }catch(e){} },400);
+let V6NOTE=null; setInterval(()=>{ try{ if(!V6NOTE||!G||B||MODALS.length||PANELS.length) return; const t=document.getElementById('title'); if(t&&!t.classList.contains('hidden')) return; const f=V6NOTE; V6NOTE=null; f(); }catch(e){} },400);
 // ---- UI: 🎯 skill kit panel (mirrors the spellbook) ----
 function openSkillKit(c,after){ const p=panel('🎯 '+escapeHtml(c.name)+' — skill kit','',{onBack:after}); const render=()=>{ const kit=syncKit(c,true); const cap=kitCap(c); const known=knownSkills(c); const edit=canEditKit(); const out=known.filter(a=>!kit.includes(a));
   const row=(a,ink)=>{ const A=AB[a]; return `<div class="card crow sbk"><div class="cinfo"><b>${A.name}</b> <span class="cost">${A.hpCost?Math.round(A.hpCost*100)+'% HP':A.mp+' MP'}</span>${A.el?' '+ELEMS[A.el]:''}<br><span class="dim">${A.desc}</span></div>${edit?(ink?`<button class="btn small" data-rm="${a}">Unequip</button>`:`<button class="btn small ${kit.length<cap?'primary':''}" data-add="${a}" ${kit.length<cap?'':'disabled'}>Equip</button>`):''}</div>`; };
@@ -4289,7 +4298,7 @@ PREF_KEYS.push('gfx');
 // ---- 28_v06.js ----
 // =================== v0.6.0: XP ramp, minimap, distinct spells, melee/caster balance, caster skills, scaling heals ===================
 // ---------- balance knobs (party only; the sim can tune them) ----------
-const V6BAL={phys:1.22,crit:1.75,defK:0.4,aoe:0.76,heal_pct_floor:0.6,heal_pct_k:4,regen_k:0.1,p_heal_floor:0.06,weakK:0.6,tankPhys:1.15,clsPhys:{blade:0.7,brawler:0.7,vanguard:1.0,scout:1.12},clsMag:{starseer:1.12,arcanist:0.94}};
+const V6BAL={phys:1.22,crit:1.75,defK:0.4,aoe:0.76,heal_pct_floor:0.6,heal_pct_k:4,regen_k:0.1,p_heal_floor:0.06,weakK:0.6,tankPhys:1.08,clsPhys:{blade:0.7,brawler:0.7,vanguard:1.0,scout:1.0},clsMag:{starseer:1.12,arcanist:0.94}};
 
 // ---------- 1) XP on the new continents ramps in instead of jumping 3.5x ----------
 function v6XpMult(L){ const k=Math.max(0,Math.min(1,(L-19)/27)); return 1+2.5*k; } // Lv19 ×1 … Lv46+ ×3.5 (same late-game pace as v0.5)
@@ -4375,7 +4384,7 @@ for(const id in AB){ const A=AB[id]; if(A.e==='revive'&&!A._v6r){ A._v6r=1; A.de
 
 // ---------- 4) balance + all the new mechanics, in the ability / hit pipeline ----------
 let V6_CUR=null;
-{ const p0=physHit; physHit=async function(u,t,o){ if(u&&!isFoe(u)&&o){ o={...o,p:(o.p||1)*V6BAL.phys*(u.cls==='vanguard'?V6BAL.tankPhys:1)*(V6BAL.clsPhys[u.cls]||1)}; /* v0.6: a weapon's own element only ever helps — vs resistant/immune foes it hits as neutral (the frost-town ice weapons did 0 to frost foes) */ if(o.el&&o.el===weaponEl(u)&&t&&isFoe(t)&&elMult(t,o.el)<1) o.el=null; } return p0.call(this,u,t,o); }; }
+{ const p0=physHit; physHit=async function(u,t,o){ if(u&&!isFoe(u)&&o){ o={...o,p:(o.p||1)*(typeof v61PhysK==='function'?v61PhysK(u,o):1)*V6BAL.phys*(u.cls==='vanguard'?V6BAL.tankPhys:1)*(V6BAL.clsPhys[u.cls]||1)}; /* v0.6: a weapon's own element only ever helps — vs resistant/immune foes it hits as neutral (the frost-town ice weapons did 0 to frost foes) */ if(o.el&&o.el===weaponEl(u)&&t&&isFoe(t)&&elMult(t,o.el)<1) o.el=null; } return p0.call(this,u,t,o); }; }
 { const m0=magHit; magHit=async function(u,t,p,el){ if(u&&!isFoe(u)&&B){ const A=B.curAb; if(A&&A.k==='spell'&&A.t==='enemies') p*=V6BAL.aoe; p*=u.cls==='starseer'?(u.lv<20?0.68:u.lv<35?1.05:1.2):(V6BAL.clsMag[u.cls]||1); if(el&&t&&isFoe(t)){ const em=elMult(t,el); if(em>1) p*=(1+(em-1)*V6BAL.weakK)/em; } if(A&&t){ const hpf=t.hp/(t.maxhp||uMax(t)||1); if(A.tr==='exec'&&hpf<0.4) p*=1.6; const st=uSt(t); if(A.tr==='shatter'&&(st.chill||st.freeze)) p*=1.6; }
       if(u._amp&&A&&(A.k==='spell')&&V6_CUR&&V6_CUR.u===u){ p*=u._amp; V6_CUR.ampUsed=1; } }
     const d=await m0.call(this,u,t,p,el); if(V6_CUR&&V6_CUR.u===u) V6_CUR.dmg+=d||0; return d; }; }
@@ -4415,5 +4424,457 @@ MIGRATIONS[6]=function(s){ s._v7note=1; s.v=7; return s; };
 
 // v0.6: elemental weapon notes explain the rule
 for(const k in ITEMS){ const it=ITEMS[k]; if(it.s==='weapon'&&it.el&&!it._v6el){ it._v6el=1; it.note=(it.note?it.note+' ':'')+'Bonus vs foes weak to '+ELEMS[it.el]+'; never worse than a plain hit.'; } }
+
+// ---- 29_v061.js ----
+// ===== v0.6.1: see which version you're on, check for a newer one, and update without touching your saves =====
+const V61={cache:'',remote:null,status:'',last:0,shown:0};
+// v0.6.1 fix: Safari can leave reg.update() pending while the first offline copy is still installing; never let the button wait on it
+function v61T(pr,ms){ return Promise.race([Promise.resolve(pr).catch(()=>{}), new Promise(r=>setTimeout(r,ms))]); }
+function v61Cmp(a,b){ const x=String(a).split('.').map(Number), y=String(b).split('.').map(Number); for(let i=0;i<3;i++){ const d=(x[i]||0)-(y[i]||0); if(d) return d>0?1:-1; } return 0; }
+async function v61Cache(){ try{ if(window.caches){ const ks=(await caches.keys()).filter(k=>/^solmara-/.test(k)).sort(); V61.cache=ks[ks.length-1]||''; } }catch(e){} }
+function v61VerLine(){ return `Installed: ${V61.cache?escapeHtml(V61.cache):'this page (no offline copy yet)'}<br>${V61.status||'Tap the button to see if a newer version is online. Your saves are never touched.'}`; }
+async function v61CheckUpdate(manual){
+  if(!/^https?:/.test(location.protocol)){ V61.status='Updates only apply to the web version.'; return; }
+  V61.last=Date.now(); await v61Cache();
+  try{ const ac=window.AbortController?new AbortController():null; const to=setTimeout(()=>{ try{ ac&&ac.abort(); }catch(_){} },10000); let t; try{ const r=await fetch('sw.js?c='+Date.now(),{cache:'no-store',signal:ac?ac.signal:undefined}); t=await r.text(); } finally{ clearTimeout(to); } const m=t.match(/solmara-v([\d.]+)-([0-9a-f]+)/); if(!m) throw new Error('no version');
+    V61.remote={ver:m[1],cache:m[0]}; const c=v61Cmp(m[1],GAME_VERSION);
+    if(c>0){ V61.status=`<b class="good">🆕 Version ${m[1]} is available.</b> Use “Update now” — your save is kept.`; v61Banner(m[1],true,manual); }
+    else { V61.status=`✅ You have the newest version (v${GAME_VERSION}).`; if(manual) try{ const reg=await v61T(navigator.serviceWorker.getRegistration(),2000); if(reg) reg.update().catch(()=>{}); }catch(e){} } }
+  catch(e){ V61.status=manual?'Could not reach the update server (are you offline?). Try again later.':V61.status; } }
+function v61Banner(ver,force,manual){ if(B&&!force) return; if(document.getElementById('v61-upd')) return; if(V61.dismissed===ver&&!manual) return; const d=document.createElement('div'); d.id='v61-upd';
+  d.style.cssText='position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:9000;background:#16225a;border:2px solid #e8c060;border-radius:10px;padding:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;box-shadow:0 4px 18px #000a;';
+  d.innerHTML=`<span style="flex:1 1 12em">🆕 <b>Shards v${escapeHtml(ver)}</b> is ready. Your save is kept.</span><button class="btn primary" id="v61-go" style="min-height:44px">🔄 Update now</button><button class="btn" id="v61-later" style="min-height:44px">Later</button>`;
+  document.body.appendChild(d); d.querySelector('#v61-later').onclick=()=>{ V61.dismissed=ver; d.remove(); };
+  d.querySelector('#v61-go').onclick=async()=>{ d.querySelector('#v61-go').textContent='Updating…'; try{ if(G&&typeof autosave==='function') autosave('update',{force:1}); }catch(e){} try{ const reg=await v61T(navigator.serviceWorker.getRegistration(),2000); if(reg) await v61T(reg.update(),3000); }catch(e){} location.reload(); }; }
+if(/^https?:/.test(location.protocol)){ setTimeout(()=>{ v61Cache(); v61CheckUpdate(false); },4000);
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&Date.now()-V61.last>10*60*1000) v61CheckUpdate(false); });
+  setInterval(()=>{ if(!B&&Date.now()-V61.last>30*60*1000) v61CheckUpdate(false); },5*60*1000); }
+// one-time "what's new" for a save that was last opened on an older build
+{ const ls1=loadState; loadState=function(obj){ const r=ls1.apply(this,arguments); try{ if(G&&prefGet('seen_ver','')!==GAME_VERSION){ const sv0=prefGet('seen_ver',''); const old061=!sv0||v61Cmp(sv0,'0.6.1')<0; prefSet('seen_ver',GAME_VERSION); const ow=G._v61owed|0; delete G._v61owed; const prev=V6NOTE; V6NOTE=()=>{ if(typeof prev==='function'&&prev!==V6NOTE) try{ prev(); }catch(e){} if(typeof say==='function') say(`<h2>🛠 Shards v${GAME_VERSION}</h2>${typeof v70Note==="function"?v70Note():""}${old061?`<p><b>Update check:</b> ⚙ Settings now shows your version and has a <b>🔄 Check for update</b> button, and the game offers to update itself when a new version is online.</p><p><b>Melee keeps up with casters:</b> the plain ⚔ Attack button (and ⚡ Auto) now hits much harder from the mid levels on, and fighters' skills get a lift around Lv18–44. Scouts' Deadeye shots are a little weaker so they don't overshadow the party late.</p>${ow?`<p><b>More points after Lv35:</b> stat points are now 1 per level (+1 every 5th level) instead of 1 every other level, and skill points get +1 every 5th level from Lv30. <b class="good">${ow} stat point${ow>1?'s':''} owed to your party were added</b> — open a character to spend them.</p>`:`<p><b>More points after Lv35:</b> stat points are now 1 per level (+1 every 5th level) and skill points get +1 every 5th level from Lv30.</p>`}`:""}<p class="dim tiny">Your saves are untouched.</p>`); }; } }catch(e){} return r; }; }
+
+// ===== v0.6.1 melee: the plain Attack button (and Auto) is the move a player taps most, so it grows with level; mid-level skills get a lift =====
+V6BAL.atk={from:10,span:22,max:1.1}; V6BAL.skill={from:18,span:10,max:0.2,fadeFrom:34,fadeSpan:10};
+const V61_CASTERS=['arcanist','acolyte','starseer'];
+function v61PhysK(u,o){ if(!u||isFoe(u)||V61_CASTERS.includes(u.cls)||o.isCounter) return 1; const L=u.lv||1, cl=x=>Math.max(0,Math.min(1,x));
+  if(o.basic) return 1+V6BAL.atk.max*cl((L-V6BAL.atk.from)/V6BAL.atk.span);
+  const sc=u.cls==='scout'; return 1+(sc?0.35:V6BAL.skill.max)*cl((L-V6BAL.skill.from)/V6BAL.skill.span)*(1-cl((L-(sc?44:V6BAL.skill.fadeFrom))/V6BAL.skill.fadeSpan)); }
+// Deadeye (a guaranteed-crit single shot) and its upgrades outran everything else on a scout once crits got stronger in v0.6.0 — trimmed 20%
+for(const id of ['deadeye','pr_sharpshooter_a2','lg_scout_exalted_a0','lg_scout_eternal_a0','lg_scout_ascendant_a0']){ const A=AB[id]; if(A&&!A._v61){ A._v61=1; const o=A.p; A.p=+(o*0.8).toFixed(2); if(A.desc) A.desc=A.desc.replace(new RegExp('\\b'+Math.round(o*100)+'%'),Math.round(A.p*100)+'%'); } }
+
+// ===== v0.6.1 points: owed stat points for saves past Lv35 (the old schedule gave 1 point per 2 levels there) =====
+{ const v0=validate; validate=function(s){ try{ let owed=0; if(s&&s.chars) for(const id in s.chars){ const c=s.chars[id]; if(!c||c.pv===61) continue; c.pv=61; let d=0; for(let L=SOFT_LV+1;L<=Math.min(c.lv|0,LV_CAP);L++) d+=v61StatPts(L)-v61StatPtsOld(L); if(d>0){ c.pts=(c.pts||0)+d; owed+=d; } } if(owed) s._v61owed=(s._v61owed||0)+owed; }catch(e){} return v0(s); }; }
+
+// ===== v0.6.1 field casting: heal, revive and support spells outside battle (☰ Menu → ✨ Cast, or the ✨ button on the HUD) =====
+// Uses the same healing math as battle (v6HealAmt / healPower). Offensive spells are never listed. Ailments clear after every fight, so cleanse spells are shown but explain that.
+const V61_FIELD_E=['heal','cure','revive','miracle'];
+function v61FieldSpells(c){ const seen=new Set(); return abilities(c).filter(a=>{ const A=AB[a]; if(!A||seen.has(a)) return false; seen.add(a); return (A.k==='spell'||A.k==='skill')&&V61_FIELD_E.includes(A.e)&&!A.hpCost&&['ally','allies','self','ko'].includes(A.t); }); }
+function v61NeedsHeal(x){ return x.hp>0&&x.hp<maxHP(x); }
+function v61Afflicted(x){ return x.hp>0&&Object.keys(x._st||{}).length>0; }
+function v61SpellState(c,a){ const A=AB[a]; const P=partyChars(); let why='';
+  if(c.hp<=0) why=`${c.name} is down`; else if(c.mp<A.mp) why=`Needs ${A.mp} MP (has ${c.mp})`;
+  else if(A.e==='heal'){ const pool=A.t==='self'?[c]:P; if(!pool.some(v61NeedsHeal)) why=A.t==='self'?'You are at full HP':'Everyone is at full HP'; }
+  else if(A.e==='cure'){ if(!P.some(v61Afflicted)) why='Nobody is afflicted — ailments wear off after every battle'; }
+  else if(A.e==='revive'){ if(!P.some(x=>x.hp<=0)) why='Nobody has fallen'; }
+  else if(A.e==='miracle'){ if(!P.some(x=>x.hp<=0||v61NeedsHeal(x))) why='Nobody is hurt or fallen'; }
+  return why; }
+function v61Targets(c,a){ const A=AB[a],P=partyChars(); if(A.e==='revive') return P.filter(x=>x.hp<=0); if(A.e==='cure') return P.filter(v61Afflicted); if(A.t==='self') return [c]; return P.filter(v61NeedsHeal); }
+function v61Heal(t,amt){ const before=t.hp; t.hp=Math.min(maxHP(t),t.hp+Math.max(0,amt)); return t.hp-before; }
+function v61FieldCast(c,a,t){ const A=AB[a]; if(B||!c||c.hp<=0||c.mp<A.mp) return null; const lines=[]; const hp=x=>`${escapeHtml(x.name)} HP ${x.hp}/${maxHP(x)}`;
+  if(A.e==='heal'){ const tg=A.t==='allies'?partyChars().filter(x=>x.hp>0):[A.t==='self'?c:t]; if(!tg[0]||tg.some(x=>x.hp<=0)) return null; c.mp-=A.mp;
+    for(const x of tg){ const g=v61Heal(x,v6HealAmt(c,x,A)); if(A.cure) cureAll(x); lines.push(`${hp(x)} <b class="good">+${g}</b>`); } }
+  else if(A.e==='revive'){ if(!t||t.hp>0) return null; c.mp-=A.mp; t.hp=Math.max(1,Math.round(maxHP(t)*(A.p||0.4))); t._st={}; v61Heal(t,Math.round(healPower(c)*0.5)); lines.push(`${hp(t)} <b class="good">is back on their feet</b>`); }
+  else if(A.e==='miracle'){ c.mp-=A.mp; for(const x of partyChars()){ if(x.hp<=0){ x.hp=Math.max(1,Math.round(maxHP(x)*0.4)); x._st={}; v61Heal(x,Math.round(healPower(c)*0.6)); lines.push(`${hp(x)} <b class="good">rises again</b>`); } else { const g=v61Heal(x,Math.round(maxHP(x)*0.25)+Math.round(healPower(c)*0.6)); lines.push(`${hp(x)} <b class="good">+${g}</b>`); } } }
+  else if(A.e==='cure'){ if(!t) return null; c.mp-=A.mp; cureAll(t); lines.push(`${escapeHtml(t.name)} is cured`); }
+  else return null;
+  sfx('heal'); refreshHUD(); try{ autosaveSoon(); }catch(e){}
+  return `✨ <b>${escapeHtml(c.name)}</b> casts <b>${escapeHtml(A.name)}</b> (−${A.mp} MP, MP ${c.mp}/${maxMP(c)})<br>${lines.join('<br>')}`; }
+function v61FieldItems(){ return Object.keys(G.inv||{}).filter(k=>ITEMS[k]&&ITEMS[k].s==='use'&&G.inv[k]>0&&!ITEMS[k].battle&&(ITEMS[k].heal||ITEMS[k].mpheal||ITEMS[k].revive)); }
+function v61ItemWhy(id){ const it=ITEMS[id],P=partyChars(); if(it.revive) return P.some(x=>x.hp<=0)?'':'Nobody has fallen'; if(it.heal&&P.some(v61NeedsHeal)) return ''; if(it.mpheal&&P.some(x=>x.hp>0&&x.mp<maxMP(x))) return ''; return it.mpheal&&!it.heal?'Everyone has full MP':'Everyone is at full HP'; }
+{ const fu0=fieldUse; fieldUse=async function(id){ const it=ITEMS[id]; if(it&&(it.heal||it.mpheal||it.revive)&&!it.field&&!it.battle){ const w=v61ItemWhy(id); if(w){ toast(w+' — item kept.'); return; } }
+    else if(it&&it.cure&&!it.heal&&!it.revive&&!it.field){ if(!partyChars().some(v61Afflicted)){ toast('Nobody is afflicted — ailments wear off after every battle. Item kept.'); return; } }
+    return fu0.apply(this,arguments); }; }
+function openFieldCast(){ if(B){ toast('Not during a battle.'); return; } let st={step:'casters'}, msg='';
+  const p=panel('✨ Cast',''); const bar2=x=>`HP ${x.hp}/${maxHP(x)} · MP ${x.mp}/${maxMP(x)}`;
+  const casters=()=>partyChars().filter(c=>v61FieldSpells(c).length);
+  const view=()=>{ let h=msg?`<div class="card v61res">${msg}</div>`:'';
+    if(st.step==='casters'){ const cs=casters(); h+=`<p class="dim">Pick who casts. Healing and support spells use the same power as in battle and cost MP. Attack spells are battle-only.</p>`+
+        (cs.length?cs.map(c=>`<button class="btn lrow" data-cc="${c.id}" ${c.hp<=0?'disabled':''}><b>${escapeHtml(c.name)}</b> <span class="dim">${bar2(c)}</span><br><span class="dim tiny">${v61FieldSpells(c).map(a=>AB[a].name).join(', ')}${c.hp<=0?' — is down':''}</span></button>`).join(''):`<p class="dim">Nobody in your party knows a healing or support spell yet.</p>`);
+      const its=v61FieldItems(); h+=`<h3>Healing items</h3>`+(its.length?its.map(id=>{ const w=v61ItemWhy(id); return `<button class="btn lrow" data-ci="${id}" ${w?'disabled':''}><b>${escapeHtml(ITEMS[id].n)}</b> ×${G.inv[id]}<br><span class="dim tiny">${w?escapeHtml(w):escapeHtml(ITEMS[id].desc)}</span></button>`; }).join(''):`<p class="dim">No healing items.</p>`); }
+    else if(st.step==='spells'){ const c=G.chars[st.c]; h+=`<button class="btn" data-nav="casters">◀ Choose caster</button><h3>${escapeHtml(c.name)} <span class="dim">${bar2(c)}</span></h3>`+v61FieldSpells(c).map(a=>{ const w=v61SpellState(c,a), A=AB[a]; return `<button class="btn lrow" data-cs="${a}" ${w?'disabled':''}><b>${escapeHtml(A.name)}</b> <span class="cost">${A.mp} MP</span><br><span class="dim tiny">${w?`<span class="bad">${escapeHtml(w)}</span>`:escapeHtml(A.desc||'')}</span></button>`; }).join(''); }
+    else if(st.step==='targets'){ const c=G.chars[st.c], A=AB[st.a]; h+=`<button class="btn" data-nav="spells">◀ ${escapeHtml(c.name)}'s spells</button><h3>${escapeHtml(A.name)} on…</h3>`+v61Targets(c,st.a).map(x=>`<button class="btn lrow" data-ct="${x.id}"><b>${escapeHtml(x.name)}</b> <span class="dim">${bar2(x)}</span></button>`).join(''); }
+    p.refresh(null,h);
+    p.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{ st={step:b.dataset.nav,c:st.c}; msg=''; view(); });
+    p.querySelectorAll('[data-cc]').forEach(b=>b.onclick=()=>{ st={step:'spells',c:b.dataset.cc}; msg=''; view(); });
+    p.querySelectorAll('[data-ci]').forEach(b=>b.onclick=async()=>{ msg=''; await fieldUse(b.dataset.ci); if(PANELS.includes(p)) view(); });
+    p.querySelectorAll('[data-cs]').forEach(b=>b.onclick=()=>{ const c=G.chars[st.c], a=b.dataset.cs, A=AB[a]; msg='';
+      if(A.t==='ally'||A.t==='ko'){ st={step:'targets',c:st.c,a}; view(); return; }
+      const r=v61FieldCast(c,a,null); msg=r||'That did nothing.'; if(r) toast(`${escapeHtml(c.name)} casts ${escapeHtml(A.name)}.`); view(); });
+    p.querySelectorAll('[data-ct]').forEach(b=>b.onclick=()=>{ const c=G.chars[st.c], a=st.a, A=AB[a]; const r=v61FieldCast(c,a,G.chars[b.dataset.ct]); msg=r||'That did nothing.'; st={step:'spells',c:st.c}; if(r) toast(`${escapeHtml(c.name)} casts ${escapeHtml(A.name)}.`); view(); }); };
+  view(); return p; }
+{ const om=openMainMenu; openMainMenu=function(){ const p=om.apply(this,arguments); try{ const g=[...document.querySelectorAll('.panelscr .tgrid')].pop(); if(g&&!g.querySelector('[data-m=cast]')){ const b=document.createElement('button'); b.className='btn big tb'; b.setAttribute('data-m','cast'); b.innerHTML='✨ Cast<small>Heal and support spells</small>'; const it=g.querySelector('[data-m=items]'); it.insertAdjacentElement('afterend',b); b.onclick=()=>{ sfx('select'); openFieldCast(); }; } }catch(e){} return p; }; }
+{ const hb=document.getElementById('btn-menu'); if(hb&&!document.getElementById('btn-cast')){ const b=document.createElement('button'); b.className='btn hb'; b.id='btn-cast'; b.setAttribute('aria-label','Cast healing spells'); b.textContent='✨'; b.onclick=()=>{ const t=document.getElementById('title'); if(G&&!B&&(!t||t.classList.contains('hidden'))) openFieldCast(); }; hb.insertAdjacentElement('beforebegin',b); } }
+
+// ---- 30_v07_continents.js ----
+// =================== v0.7.0: two more continents — the Umbral Marches (by the black waystone) and the Skyreach (by airship) ===================
+// Same 144x112 grid and the same continent machinery as v0.4 (applyContinent / switchCont / CONT_FEAT). Lv 62–84 and Lv 84–100.
+Object.assign(CONTINENTS,{ umbral:{name:'The Umbral Marches',w:WW,h:WH,short:'Umbral Marches'}, sky:{name:'The Skyreach',w:WW,h:WH,short:'Skyreach'} });
+const V7CONT={umbral:1,sky:1};
+// balance knobs (the sim tunes these)
+const V7={xp:3.5,gold:2.0,hp:1.7,atk:1.08,mag:1.08,bossHp:0.9};
+function v7StatLv(L){ return v4StatLv(L); }
+
+// ---------- generate a new continent's map without disturbing the live tables ----------
+{ const a0=applyContinent; applyContinent=function(c){ if(V7CONT[c]&&!CONT_MAPS[c]){ const keep=WMAP; CONT_MAPS[c]=c==='umbral'?genUmbral():genSky(); WMAP=keep; } const r=a0(c); v7WaterFor(CUR_CONT); return r; }; }
+
+// ---------- regions ----------
+Object.assign(REGIONS,{
+ gloam:{name:'The Gloamshore Moors',bg:'umbral',lv:'62–68',cont:'umbral'}, bonewood:{name:'The Bonewood',bg:'umbral',lv:'68–76',cont:'umbral'}, hollowcrown:{name:'The Hollow Crown',bg:'cathedral',lv:'75–82',cont:'umbral'},
+ cloudshore:{name:'The Cloudshore Isles',bg:'sky',lv:'84–89',cont:'sky'}, stormfields:{name:'The Stormfields',bg:'sky',lv:'89–94',cont:'sky'}, starcrown:{name:'The Starcrown',bg:'tempest',lv:'94–100',cont:'sky'},
+});
+const UMB_REG={gloam:1,bonewood:1,hollowcrown:1}, SKY_REG={cloudshore:1,stormfields:1,starcrown:1};
+function umbReg(x,y){ if(y<=42&&x>=56) return 'hollowcrown'; if(x<=58) return 'bonewood'; return 'gloam'; }
+function skyReg(x,y){ if(y<=40) return 'starcrown'; if(x<=70) return 'stormfields'; return 'cloudshore'; }
+{ const z0=wZone, r0=wRegion, p0=wPassable;
+  wZone=function(x,y){ if(CUR_CONT==='umbral') return umbReg(x,y); if(CUR_CONT==='sky') return skyReg(x,y); return z0(x,y); };
+  wRegion=function(x,y){ if(CUR_CONT==='umbral') return umbReg(x,y); if(CUR_CONT==='sky') return skyReg(x,y); return r0(x,y); };
+  wPassable=function(x,y,why){ if(!V7CONT[CUR_CONT]) return p0(x,y,why);
+    const t=wTile(x,y); if(t==='~'||t==='^'){ if(why&&t==='~') why.msg=CUR_CONT==='umbral'?'The black sea. Nothing that swims in it is alive.':'Only clouds below — a very, very long way down. Cross on the rope bridges.'; return false; }
+    if(t==='G'&&CUR_CONT==='umbral'&&!G.flags.bellgate){ if(why) why.msg='The <b>Bellgate</b> is shut, and its great bell is silent. The Abbess of <b>Vigil</b>, west in the Bonewood, keeps its key.'; return false; }
+    if(t==='G'&&CUR_CONT==='sky'&&!G.flags.stormgate){ if(why) why.msg='A wall of living wind seals the <b>Stormgate</b>. The Windmothers of <b>Cirrel</b>, on the western isle, hold the seal that calms it.'; return false; }
+    return true; }; }
+
+// ---------- the Umbral Marches ----------
+Object.assign(TOWNS,{
+ lanternfall:{cont:'umbral',name:'Lanternfall',x:100,y:92,desc:'A harbor of crooked roofs and ten thousand lanterns, kept burning day and night under the black sun. The lamplighters never sleep.',inn:420,temple:1,circle:1,
+   shop:{weapon:['dusk_blade','gravecleaver','vigil_maul','grave_kris','lantern_staff','moth_rod','raven_bow','lantern_musket','shade_claws'],armor:['shroud_coat','vigil_robe','gravemail','bell_plate','ossuary_shield','lantern_ward'],item:['ultra_tonic','mega_tonic','hi_ether','grand_ether','elixir','antidote','salts','eye_drops','echo_herb','revival_ash','smoke_bomb','escape_rune','warp_wing','return_scroll','tent','sun_locket','raven_charm','jade_idol']}},
+ vigil:{cont:'umbral',name:'Vigil',x:30,y:62,village:1,desc:'A walled abbey in the Bonewood. The sisters ring the hours though no sun rises, so the dead remember they are dead.',inn:450,temple:1,
+   shop:{weapon:['dusk_blade','vigil_maul','grave_kris','moth_rod','raven_bow','shade_claws'],armor:['shroud_coat','vigil_robe','gravemail','ossuary_shield'],item:['ultra_tonic','mega_tonic','hi_ether','grand_ether','antidote','salts','eye_drops','echo_herb','revival_ash','escape_rune','warp_wing','return_scroll','tent','sun_locket']}},
+});
+const UMB_FEAT=[
+ {x:100,y:92,type:'town',id:'lanternfall'},{x:30,y:62,type:'town',id:'vigil'},{x:96,y:16,type:'dungeon',id:'cathedral'},
+ {x:112,y:94,type:'circle',id:'circle_umbral',name:'Lanternfall Waystones'},
+ {x:72,y:84,type:'shrine',id:'sh_lamp',name:'Shrine of the Last Lamp'},{x:22,y:36,type:'shrine',id:'sh_bone',name:'Shrine of the White Bough'},{x:120,y:24,type:'shrine',id:'sh_crown',name:'Shrine of the Lost Sun'},
+ {x:96,y:86,type:'sign',id:'s_lantern',text:'West: the Bonewood and the abbey of <b>Vigil</b>. North: the <b>Bellgate</b> (the Abbess holds its key) and the Hollow Crown. Keep to the lantern-posts.'},
+ {x:86,y:50,type:'sign',id:'s_bell',text:'The Bellgate. Beyond it the Hollow Crown, and the <b>Hollow Cathedral</b>, where Morvaine sits on a throne made from the ashes of the sun.'},
+ {x:64,y:98,type:'cache',id:'uc1',loot:{g:6000}},{x:128,y:80,type:'cache',id:'uc2',loot:'grand_ether'},{x:14,y:80,type:'cache',id:'uc3',loot:'raven_charm'},{x:40,y:24,type:'cache',id:'uc4',loot:'ultra_tonic'},
+ {x:70,y:24,type:'cache',id:'uc5',loot:{g:9000}},{x:130,y:14,type:'cache',id:'uc6',loot:'elixir'},{x:48,y:92,type:'cache',id:'uc7',loot:'sun_locket',hidden:1},
+];
+function genUmbral(){ const m=mkGrid('~'), T=gridTools(m); const R=seeded(6161); const n1=valueNoise(61,9), n2=valueNoise(63,5), n3=valueNoise(67,4);
+  T.blob(72,57,64,48,'.',n1,0.38);
+  for(let y=0;y<WH;y++) for(let x=0;x<WW;x++){ if(m[y][x]==='~') continue; const reg=umbReg(x,y), n=n3(x,y), r=R(); let c='.';
+    if(reg==='gloam') c=n>0.66?'f':n<0.18?'h':r<0.05?'f':'.';
+    else if(reg==='bonewood') c=n>0.34?'f':n<0.12?'h':r<0.06?'h':'.';
+    else c=n>0.6?'^':n>0.45?'h':r<0.04?'f':'.';
+    m[y][x]=c; }
+  T.blob(80,66,8,5,'~',n2,0.3); // the Black Mere
+  // the Hollow Crown is walled in: a mountain wall south (y 40..44) and west (x 54..58); one pass with the Bellgate
+  for(let y=0;y<=44;y++) for(let x=54;x<WW;x++){ if(m[y][x]==='~') continue; if((y>=40)||(x<=58)) m[y][x]='^'; }
+  for(let x=50;x<WW;x++) for(const y of [38,39,45,46]){ const e=y<40?40-y:y-44; if(m[y][x]!=='~'&&n2(x*1.6,y*1.6)>0.45+e*0.12) m[y][x]='^'; }
+  for(let y=0;y<=44;y++) for(const x of [52,53,59,60]){ const e=x<54?54-x:x-58; if(m[y][x]!=='~'&&n2(x*1.6,y*1.6)>0.45+e*0.12) m[y][x]='^'; }
+  for(let y=32;y<=52;y++) T.set(86,y,'='); T.set(86,42,'G');
+  placeFeatures(m,UMB_FEAT,{x:100,y:92},(f,x,y)=>{ const want={lanternfall:'gloam',vigil:'bonewood',cathedral:'hollowcrown',circle_umbral:'gloam',sh_lamp:'gloam',sh_bone:'bonewood',sh_crown:'hollowcrown',s_lantern:'gloam',s_bell:'gloam',uc1:'gloam',uc2:'gloam',uc3:'bonewood',uc4:'bonewood',uc5:'hollowcrown',uc6:'hollowcrown',uc7:'bonewood'}[f.id]; return !want||umbReg(x,y)===want; });
+  const t=id=>UMB_FEAT.find(f=>f.id===id); const L=t('lanternfall'), V=t('vigil'), D=t('cathedral'), C=t('circle_umbral');
+  T.road(L.x,L.y,L.x,L.y-6); T.road(L.x,L.y-6,86,L.y-6); T.road(86,L.y-6,86,52); T.road(86,32,D.x,32); T.road(D.x,32,D.x,D.y); T.road(C.x,C.y,L.x,C.y); T.road(86,L.y-6,V.x+4,L.y-6); T.road(V.x+4,L.y-6,V.x+4,V.y); T.road(V.x+4,V.y,V.x,V.y);
+  for(let y=32;y<=52;y++) if(m[y][86]!=='G'&&!'TDYP'.includes(m[y][86])) m[y][86]='=';
+  for(const f of UMB_FEAT){ const tc={town:'T',dungeon:'D',shrine:'Y',circle:'Y',sign:'P'}[f.type]; if(tc) m[f.y][f.x]=tc; }
+  WMAP=m; return m; }
+
+// ---------- the Skyreach ----------
+Object.assign(TOWNS,{
+ galeport:{cont:'sky',name:'Galeport',x:112,y:86,desc:'White towers and wooden docks on an island that floats above the clouds. Airships from worlds you have never heard of tie up here.',inn:700,temple:1,
+   shop:{weapon:['gale_blade','skysplitter','sunforged_maul','zephyr_dirk','cirrus_staff','storm_rod','galestring_bow','storm_rifle','griffon_talons'],armor:['galeweave','cirrus_robe','aethermail','sovereign_plate','skyguard','star_ward'],item:['ultra_tonic','hi_ether','grand_ether','elixir','antidote','salts','eye_drops','echo_herb','revival_ash','smoke_bomb','escape_rune','warp_wing','return_scroll','tent','storm_ring','feather_charm','star_idol']}},
+ cirrel:{cont:'sky',name:'Cirrel',x:30,y:72,village:1,desc:'Round white huts and prayer flags on a rock in the wind. The Windmothers read the storms the way sailors read the stars.',inn:740,temple:1,
+   shop:{weapon:['gale_blade','zephyr_dirk','storm_rod','galestring_bow','griffon_talons'],armor:['galeweave','cirrus_robe','aethermail','skyguard'],item:['ultra_tonic','hi_ether','grand_ether','elixir','antidote','salts','echo_herb','revival_ash','escape_rune','warp_wing','return_scroll','tent','feather_charm']}},
+});
+const SKY_FEAT=[
+ {x:112,y:86,type:'town',id:'galeport'},{x:30,y:72,type:'town',id:'cirrel'},{x:78,y:14,type:'dungeon',id:'tempest'},
+ {x:124,y:76,type:'shrine',id:'sh_wind',name:'Shrine of the Four Winds'},{x:18,y:56,type:'shrine',id:'sh_rain',name:'Shrine of the First Rain'},{x:110,y:20,type:'shrine',id:'sh_star',name:'Shrine of the Fallen Star'},
+ {x:104,y:80,type:'sign',id:'s_gale',text:'West, over the rope bridge: the Stormfields and the wind-village of <b>Cirrel</b>. North of Cirrel: the <b>Stormgate</b> causeway to the Starcrown.'},
+ {x:48,y:50,type:'sign',id:'s_storm',text:'The Stormgate. Above it the Starcrown, and the <b>Tempest Spire</b>, where Aethon gathers the storms of every world.'},
+ {x:96,y:100,type:'cache',id:'sc1',loot:{g:12000}},{x:132,y:92,type:'cache',id:'sc2',loot:'grand_ether'},{x:14,y:86,type:'cache',id:'sc3',loot:'feather_charm'},{x:50,y:94,type:'cache',id:'sc4',loot:'ultra_tonic'},
+ {x:50,y:18,type:'cache',id:'sc5',loot:{g:18000}},{x:116,y:30,type:'cache',id:'sc6',loot:'elixir'},{x:60,y:66,type:'cache',id:'sc7',loot:'storm_ring',hidden:1},
+];
+function genSky(){ const m=mkGrid('~'), T=gridTools(m); const R=seeded(8484); const n1=valueNoise(81,8), n2=valueNoise(83,5), n3=valueNoise(87,4);
+  T.blob(108,84,30,20,'.',n1,0.34); T.blob(36,70,30,28,'.',n1,0.34); T.blob(78,22,44,15,'.',n1,0.32); T.blob(66,98,6,4,'.',n2,0.2); T.blob(130,52,5,6,'.',n2,0.2);
+  // islands float apart: clouds between them; one rope bridge east-west, one stone causeway (the Stormgate) north
+  for(let y=0;y<WH;y++) for(let x=0;x<WW;x++){ if(y>=37&&y<=45&&!(x>=43&&x<=47)) m[y][x]='~'; if(y>45&&x>=69&&x<=75) m[y][x]='~'; }
+  for(let y=26;y<=48;y++) for(let x=43;x<=47;x++) m[y][x]='.';
+  for(let y=0;y<WH;y++) for(let x=0;x<WW;x++){ if(m[y][x]==='~') continue; const reg=skyReg(x,y), n=n3(x,y), r=R(); let c='.';
+    if(reg==='cloudshore') c=n>0.62?'f':n<0.18?'h':r<0.04?'f':'.';
+    else if(reg==='stormfields') c=n>0.56?'f':n<0.2?'h':r<0.03?'^':'.';
+    else c=n>0.62?'^':n>0.48?'h':r<0.04?'f':'.';
+    m[y][x]=c; }
+  for(let y=34;y<=48;y++){ for(const x of [43,47]) m[y][x]='^'; for(let x=44;x<=46;x++) m[y][x]=x===45?'=':'.'; } T.set(44,41,'^'); T.set(46,41,'^'); T.set(45,41,'G');
+  for(let x=56;x<=88;x++) if(m[80][x]==='~') m[80][x]='b';
+  placeFeatures(m,SKY_FEAT,{x:112,y:86},(f,x,y)=>{ const want={galeport:'cloudshore',cirrel:'stormfields',tempest:'starcrown',sh_wind:'cloudshore',sh_rain:'stormfields',sh_star:'starcrown',s_gale:'cloudshore',s_storm:'stormfields',sc1:'cloudshore',sc2:'cloudshore',sc3:'stormfields',sc4:'stormfields',sc5:'starcrown',sc6:'starcrown',sc7:'stormfields'}[f.id]; return !want||skyReg(x,y)===want; });
+  const t=id=>SKY_FEAT.find(f=>f.id===id); const Gp=t('galeport'), Ci=t('cirrel'), D=t('tempest');
+  T.road(Gp.x,Gp.y,Gp.x,80); T.road(Gp.x,80,89,80); T.road(55,80,45,80); T.road(45,80,45,49); T.road(45,80,45,Ci.y); T.road(45,Ci.y,Ci.x,Ci.y); T.road(45,33,45,28); T.road(45,28,D.x,28); T.road(D.x,28,D.x,D.y);
+  for(let x=56;x<=88;x++) if(m[80][x]==='~'||m[80][x]==='=') { if(m[80][x]==='~') m[80][x]='b'; }
+  for(let y=34;y<=48;y++) if(m[y][45]!=='G') m[y][45]='=';
+  for(const f of SKY_FEAT){ const tc={town:'T',dungeon:'D',shrine:'Y',circle:'Y',sign:'P'}[f.type]; if(tc) m[f.y][f.x]=tc; }
+  WMAP=m; return m; }
+CONT_FEAT.umbral=UMB_FEAT; CONT_FEAT.sky=SKY_FEAT;
+
+// ---------- overworld look: ash moors and bone-white trees; sky islands over a sea of cloud ----------
+Object.assign(OW_PAL,{
+ 25:['#4a4552','#575060','#655c6e','#776d80'], 26:['#36313c','#423b48','#4e4656','#5c5364'], 27:['#5a5560','#6a6470','#7a7482','#8e8896'], 28:['#2a2430','#363040','#443c50','#544a60'],
+ 29:['#4eae44','#60c052','#74ce62','#90dc7c'], 30:['#3a8466','#489474','#56a482','#6cb694'], 31:['#c4c8d6','#d2d6e2','#dfe3ec','#eef0f6'], 32:['#868ca0','#979eb0','#a9afc0','#bec4d2']});
+Object.assign(OW_BEACH,{25:15,26:15,27:15,28:15,29:32,30:32,31:32,32:32});
+{ const c0=owClsV4; owClsV4=function(t,reg){ if(UMB_REG[reg]){ if(t==='^') return 28; if(t==='f') return 26; if(t==='h') return 27; return reg==='gloam'?25:reg==='bonewood'?26:27; }
+    if(SKY_REG[reg]){ if(t==='^') return 32; if(t==='f') return 30; if(t==='h') return reg==='starcrown'?31:29; return reg==='cloudshore'?29:reg==='stormfields'?30:31; } return c0(t,reg); }; }
+{ const t0=owTreeV4; owTreeV4=function(reg,r,hv,tx,ty){ const k=Math.floor(hv*4);
+    if(UMB_REG[reg]){ const im=r<0.75?owTint('dead'+(k%2),'#ece4f4',0.55):owTint('pine'+k,'#1a1422',0.55); return im?{im,sz:r<0.75?38:34}:null; }
+    if(SKY_REG[reg]){ const im=reg==='starcrown'?owTint('pine'+k,'#e8f0ff',0.25):owTint('oak'+k,'#2a8a2a',0.12); return im?{im,sz:reg==='starcrown'?32:42}:null; } return t0(reg,r,hv,tx,ty); }; }
+{ const m0=owMtnV4; owMtnV4=function(reg,v,hv){ if(UMB_REG[reg]) return owTint('mtn'+v,'#2a1a3a',0.48); if(SKY_REG[reg]) return reg==='starcrown'&&hv<0.45?owImg('crys'+(v%2)):owTint('mtn'+v,'#f0f4ff',0.38); return m0(reg,v,hv); }; }
+{ const p0=owPlainV4; owPlainV4=function(reg,add,L,X,Y,h){ if(!UMB_REG[reg]&&!SKY_REG[reg]) return p0(reg,add,L,X,Y,h); const r=h(1);
+    if(UMB_REG[reg]){ if(r<0.05){ const im=owTint('dead'+Math.floor(h(5)*2),'#ece4f4',0.55); if(im) L.push({im,cx:X+8+h(3)*16,base:Y+18+h(4)*12,w:30,h:30*im.height/im.width,sh:10}); } else if(r<0.09){ const im=owTint('rock'+Math.floor(h(2)*4),'#4a3a5a',0.4); if(im) L.push({im,cx:X+8+h(3)*16,base:Y+14+h(4)*14,w:13,h:13*im.height/im.width,sh:5}); } return true; }
+    if(reg==='starcrown'){ if(r<0.05) add('cry'+Math.floor(h(2)*3),X+8+h(3)*16,Y+14+h(4)*14,16); else if(r<0.08) add('rock'+Math.floor(h(2)*4),X+8+h(3)*16,Y+14+h(4)*14,13,{sh:5}); return true; }
+    if(r<0.06) add('flow0',X+8+h(3)*16,Y+14+h(4)*14,16); else if(r<0.1) add('bush'+Math.floor(h(2)*3),X+8+h(3)*16,Y+14+h(4)*14,20,{sh:7}); return true; }; }
+// the sea is black in the Marches and a sea of cloud in the Skyreach
+const OW_WT0=OW_WT.slice(); const _owWater0=owWater;
+function v7WaterFor(c){ const want=c==='umbral'?[96,70,130,4,2,14]:c==='sky'?[255,255,255,150,180,230]:OW_WT0; let ch=false; for(let i=0;i<6;i++) if(OW_WT[i]!==want[i]){ OW_WT[i]=want[i]; ch=true; } if(ch){ OWV.chunks.clear(); OWV.mapImg=null; } }
+owWater=function(fr){ if(!V7CONT[CUR_CONT]) return _owWater0(fr); const key='water_'+CUR_CONT+fr; if(OWS[key]) return OWS[key]; const S=64, cv=mkCanvas(S,S), x=cv.getContext('2d'); const im=x.createImageData(S,S), d=new Uint32Array(im.data.buffer); const sky=CUR_CONT==='sky';
+  for(let y=0;y<S;y++) for(let xx=0;xx<S;xx++){ const ph=fr/4; const n=pnoise(xx/8+ph*2,y/8,8,sky?401:501)*0.5+pnoise(xx/16,y/16+ph,4,sky?402:502)*0.5; let c;
+    if(sky) c=n<0.35?[196,214,240]:n<0.55?[220,232,250]:n<0.72?[238,244,255]:[252,253,255]; else { c=n<0.4?[14,10,26]:n<0.6?[22,16,38]:[30,22,50]; const w=Math.sin((xx/S*2*Math.PI*2)+(y/S*2*Math.PI*3)+ph*2*Math.PI+n*3); if(w>0.92&&pnoise(xx/16,y/8,4,503+fr)>0.5) c=[90,70,140]; }
+    d[y*S+xx]=(255<<24)|(c[2]<<16)|(c[1]<<8)|c[0]; }
+  x.putImageData(im,0,0); OWS[key]=cv; return cv; };
+// weather: drifting ash and lantern motes in the Marches, wind streaks in the Skyreach
+{ const d0=drawWorld; drawWorld=function(x){ d0(x); if(!V7CONT[CUR_CONT]||!G||G.mode!=='world') return; const W=x.canvas.width,H=x.canvas.height, t=(VIEW.t||performance.now());
+  x.save(); if(CUR_CONT==='umbral'){ x.fillStyle='rgba(60,30,90,0.10)'; x.fillRect(0,0,W,H); for(let i=0;i<60;i++){ const s=_oh(i,17,3), u=_oh(i,19,5); const px=((s*W+Math.sin(t/1100+i)*24+t*0.006)%W+W)%W, py=((u*H+t*0.018*(0.4+s))%H); x.fillStyle=i%5===0?'rgba(255,190,90,0.8)':'rgba(200,195,210,0.55)'; const r=i%5===0?2.2:1.4; x.fillRect(px,py,r,r); } }
+  else { x.fillStyle='rgba(255,255,255,0.05)'; x.fillRect(0,0,W,H); x.strokeStyle='rgba(255,255,255,0.55)'; x.lineWidth=1.2; for(let i=0;i<16;i++){ const s=_oh(i,23,7), u=_oh(i,29,3); const len=30+u*50; const px=((s*W*1.3+t*0.12*(0.6+u))%(W+len*2))-len, py=u*H+Math.sin(t/900+i)*6; x.globalAlpha=0.35+0.3*Math.sin(t/500+i); x.beginPath(); x.moveTo(px,py); x.lineTo(px+len,py-2); x.stroke(); } x.globalAlpha=1; }
+  x.restore(); }; }
+if(typeof BG_AMB!=='undefined') Object.assign(BG_AMB,{umbral:'dust',cathedral:'ember',sky:'pollen',tempest:'sparkle'});
+
+// ---------- gear tier 8 (Umbral Marches) and tier 9 (Skyreach), potions, boss treasure ----------
+{ const T8={jade_blade:['dusk_blade','Duskfang Blade'],worldroot_axe:['gravecleaver','Gravecleaver'],sunstone_maul:['vigil_maul','Vigil Maul'],thorn_kris:['grave_kris','Grave Kris'],bloom_staff:['lantern_staff','Lantern Staff'],canopy_rod:['moth_rod','Mothwing Rod'],vine_bow:['raven_bow','Ravenfeather Bow'],sunfire_musket:['lantern_musket','Lantern Musket'],jaguar_claws:['shade_claws','Shade Claws'],
+    jaguar_hide:['shroud_coat','Shroud Coat'],verdant_robe:['vigil_robe','Vigil Robe'],jade_mail:['gravemail','Gravemail'],sentinel_plate:['bell_plate','Bellwrought Plate'],jade_aegis:['ossuary_shield','Ossuary Shield'],bloom_ward:['lantern_ward','Lantern Ward']};
+  const T9={jade_blade:['gale_blade','Galeblade'],worldroot_axe:['skysplitter','Skysplitter'],sunstone_maul:['sunforged_maul','Sunforged Maul'],thorn_kris:['zephyr_dirk','Zephyr Dirk'],bloom_staff:['cirrus_staff','Cirrus Staff'],canopy_rod:['storm_rod','Storm Rod'],vine_bow:['galestring_bow','Galestring Bow'],sunfire_musket:['storm_rifle','Storm Rifle'],jaguar_claws:['griffon_talons','Griffon Talons'],
+    jaguar_hide:['galeweave','Galeweave Coat'],verdant_robe:['cirrus_robe','Cirrus Robe'],jade_mail:['aethermail','Aethermail'],sentinel_plate:['sovereign_plate','Sovereign Plate'],jade_aegis:['skyguard','Skyguard'],bloom_ward:['star_ward','Star Ward']};
+  const mk=(tab,k,pk)=>{ for(const src in tab){ const S=ITEMS[src], [id,n]=tab[src]; const o={...S,n}; for(const f of ['atk','mag','def','res','mp']) if(S[f]) o[f]=Math.round(S[f]*k); o.price=Math.round(S.price*pk/100)*100; delete o._v6el; delete o.note; if(S.crit) o.crit=+(S.crit+0.01).toFixed(2); ITEMS[id]=o; } };
+  mk(T8,1.3,1.7); mk(T9,1.62,3.2);
+  Object.assign(ITEMS.lantern_musket,{el:'fire',note:'Fire damage.'}); Object.assign(ITEMS.storm_rifle,{el:'volt',note:'Volt damage.'}); Object.assign(ITEMS.grave_kris,{note:'25% chance to poison.'}); Object.assign(ITEMS.zephyr_dirk,{poison:0,note:'Quick and keen.',spd:6});
+  Object.assign(ITEMS.vigil_maul,{el:'holy'}); Object.assign(ITEMS.sunforged_maul,{el:'holy'}); Object.assign(ITEMS.dusk_blade,{el:'dark',note:'Dark damage.'}); Object.assign(ITEMS.gale_blade,{el:'volt',note:'Volt damage.'});
+  Object.assign(ITEMS.lantern_ward,{rs:{dark:0.75},note:'Dark damage -25%.'}); Object.assign(ITEMS.star_ward,{rs:{volt:0.75},note:'Volt damage -25%.'});
+  for(const k of ['lantern_musket','storm_rifle','vigil_maul','sunforged_maul','dusk_blade','gale_blade']){ const it=ITEMS[k]; it.note=(it.note?it.note+' ':'')+'Bonus vs foes weak to '+ELEMS[it.el]+'; never worse than a plain hit.'; it._v6el=1; } }
+Object.assign(ITEMS,{
+ sun_locket:{n:'Sun Locket',s:'acc',imm:['blind'],rs:{dark:0.6},spi:4,price:9000,note:'Immune to blind. Dark damage -40%. SPI +4.'},
+ raven_charm:{n:'Raven Charm',s:'acc',str:7,agi:7,price:9500,note:'STR and AGI +7.'},
+ storm_ring:{n:'Storm Ring',s:'acc',rs:{volt:0.5},agi:5,price:18000,note:'Halves volt damage. AGI +5.'},
+ feather_charm:{n:'Feather Charm',s:'acc',str:5,int:5,agi:5,vit:5,spi:5,price:24000,note:'All stats +5.'},
+ star_idol:{n:'Star Idol',s:'acc',int:9,spi:9,mp:40,price:22000,note:'INT and SPI +9, MP +40.'},
+ ultra_tonic:{n:'Ultra Tonic',s:'use',heal:1200,price:600,desc:'Restore 1200 HP.'},
+ grand_ether:{n:'Grand Ether',s:'use',mpheal:150,price:1100,desc:'Restore 150 MP.'},
+ hollow_crown:{n:'Hollow Crown',s:'acc',unique:1,str:9,int:9,agi:9,vit:9,spi:9,mp:40,rs:{dark:0.5},note:'All stats +9, MP +40, halves dark damage. From Morvaine.'},
+ nightfall:{n:'Nightfall',s:'weapon',ty:'sword',atk:74,mag:14,el:'dark',unique:1,crit:0.08,note:'Dark damage. The Hollow King\'s blade, cooled in sunlight.'},
+ sovereign_plume:{n:'Sovereign Plume',s:'acc',unique:1,str:12,int:12,agi:12,vit:12,spi:12,mp:50,rs:{volt:0.5},note:'All stats +12, MP +50, halves volt damage. From Aethon.'},
+ stormheart:{n:'Stormheart',s:'weapon',ty:'staff',atk:26,mag:78,two:1,el:'volt',unique:1,note:'Volt damage. A staff with a living storm inside.'},
+ aethons_talon:{n:'Aethon\'s Talon',s:'weapon',ty:'sword',atk:96,mag:16,el:'volt',unique:1,crit:0.1,note:'Volt damage. The Storm Sovereign\'s talon.'},
+ cathedral_key0:{n:'Cathedral Key (B1)',s:'key',desc:'Opens the locked door on this floor.'}, cathedral_key1:{n:'Cathedral Key (B2)',s:'key',desc:'Opens the locked door on this floor.'},
+ tempest_key0:{n:'Spire Key (F1)',s:'key',desc:'Opens the locked door on this floor.'}, tempest_key1:{n:'Spire Key (F2)',s:'key',desc:'Opens the locked door on this floor.'},
+ vigil_bellkey:{n:'Bell-Key of Vigil',s:'key',desc:'A bronze key shaped like a bell clapper. It wakes the Bellgate.'},
+ storm_seal:{n:'Storm-Seal',s:'key',desc:'A disc of blue glass with a calm eye at its center. The Stormgate\'s winds lie down for it.'},
+});
+for(const k of ['hollow_crown','nightfall','sovereign_plume','stormheart','aethons_talon']){ const it=ITEMS[k]; if(it.el&&!it._v6el){ it._v6el=1; it.note=(it.note?it.note+' ':'')+'Bonus vs foes weak to '+ELEMS[it.el]+'; never worse than a plain hit.'; } }
+
+// ---------- monsters ----------
+function E7(id,o){ const L=o.lv; const e=mkEnemy(id,{...o,lv:Math.round(v7StatLv(L))}); e.lv=L; const m=o.m||{};
+  if(!o.boss){ e.hp=Math.round(e.hp*V7.hp); e.atk=Math.round(e.atk*V7.atk); e.mag=Math.round(e.mag*V7.mag); }
+  e.xp=Math.round((4+L*4+L*L*1.3)*(m.xp||1)*(o.boss?1:V7.xp)); e.gold=Math.round((4+L*3)*(m.gold||1)*V7.gold*0.75);
+  e.home=o.home; e.fam=o.fam; if(o.img) e.img=o.img; if(o.tint) e.tint=o.tint; if(o.hpAbs) e.hp=Math.round(o.hpAbs*V7.bossHp); e._v6xp=1; e._v7=1; ENEMIES[id]=e; return e; }
+const UM=(id,o)=>E7(id,{home:'umbral',...o}), SK=(id,o)=>E7(id,{home:'sky',...o});
+// Umbral families: gloam hounds, lantern dead, crowfolk, bone beasts, the Hollow, grave golems, eclipse moths — the Bell Warden and the Hollow King
+UM('gloamhound',{name:'Gloam Hound',lv:63,art:'beast',fam:'Gloam hounds',pal:['#3a2a4a','#8a5ad8'],m:{spd:1.55,atk:1.15,hp:0.95},acts:[['attack',3],['shadow_bite',2]],el:{holy:1.6,fire:1.3,dark:0},drop:['mega_tonic',0.3],desc:'Smoke with teeth. Light burns it away.'});
+UM('lanternwraith',{name:'Lantern Wraith',lv:64,art:'ghost',fam:'Lantern dead',pal:['#a8a8b0','#5ad88a'],m:{hp:0.85,res:1.5,def:0.6,mag:1.3,spd:1.3},acts:[['grave_chill',3],['lantern_lure',1]],el:{holy:1.8,fire:1.4,dark:0,ice:0.5},imm:['poison'],drop:['hi_ether',0.3],steal:'grand_ether',desc:'Lures travelers with its lantern. Spells slide off it; holy light does not.'});
+UM('crowfolk',{name:'Carrion Crowfolk',lv:66,art:'harpy',fam:'Crowfolk',pal:['#1a1a22','#8a2a2a'],m:{spd:1.4,atk:1.25,def:1.1},acts:[['attack',2],['reap',2],['peck_eyes',1]],el:{volt:1.5,ice:1.2,dark:0.5},drop:['mega_tonic',0.35],desc:'Scavengers of the battlefields under the black sun. Lightning scatters them.'});
+UM('bonestag',{name:'Ossuary Stag',lv:69,art:'beast',fam:'Bone beasts',pal:['#e8e0d0','#8a5ad8'],m:{hp:1.5,atk:1.3,def:1.5},acts:[['attack',2],['antler_rush',2],['heavy',1]],el:{holy:1.6,fire:1.2,dark:0.3},imm:['poison','sleep'],drop:['ultra_tonic',0.2],desc:'A stag that kept walking after it died. Holy light ends it.'});
+UM('hollowmonk',{name:'Hollow Monk',lv:71,art:'witch',fam:'The Hollow',pal:['#4a2a6a','#e8e8f0'],m:{hp:1.05,mag:1.4,res:1.0},acts:[['umbra_bolt',3],['silence',1],['heal_ally',1],['sleep',1]],el:{holy:1.5,fire:1.3,dark:0},drop:['grand_ether',0.15],steal:'echo_herb',desc:'Gave its face to the Hollow King. Heals its brothers — silence it or strike it first.'});
+UM('eclipsemoth',{name:'Eclipse Moth',lv:72,art:'bug',fam:'Eclipse moths',pal:['#1a1a1a','#f0c040'],m:{hp:1.0,mag:1.3,spd:1.4,res:0.9},acts:[['eclipse_dust',2],['umbra_bolt',2],['attack',1]],el:{fire:1.8,ice:1.2,dark:0.5},drop:['eye_drops',0.5],desc:'Its wing-dust blinds. Fire takes it out of the air.'});
+UM('tombgolem',{name:'Tombstone Golem',lv:74,art:'golem',fam:'Grave golems',pal:['#6a6458','#8a5ad8'],m:{hp:1.8,def:2.0,res:0.9,atk:1.25,spd:0.7},acts:[['attack',3],['heavy',2],['quake',1]],el:{volt:1.6,holy:1.3,fire:0.6},imm:['poison','sleep'],drop:['ultra_tonic',0.3],desc:'A graveyard that got up. Swords chip it; lightning cracks it.'});
+UM('duskhound',{name:'Dusk Hound',lv:72,art:'beast',img:'gloamhound',tint:['#a02a2a',0.3],fam:'Gloam hounds',pal:['#5a1a1a','#d85a3a'],m:{spd:1.6,atk:1.2,def:1.15},acts:[['attack',3],['shadow_bite',2],['howl',1]],el:{holy:1.6,fire:1.3,dark:0},drop:['mega_tonic',0.4]});
+UM('soulwraith',{name:'Soul Wraith',lv:77,art:'ghost',img:'lanternwraith',tint:['#2a6a9a',0.32],fam:'Lantern dead',pal:['#8ab0c8','#3a8ad8'],m:{hp:0.9,res:1.55,def:0.6,mag:1.35,spd:1.35},acts:[['soul_rend',2],['grave_chill',2],['lantern_lure',1]],el:{holy:1.8,fire:1.4,dark:0,ice:0.5},imm:['poison'],drop:['grand_ether',0.2]});
+UM('crowlord',{name:'Crowfolk Reaver',lv:76,art:'harpy',img:'crowfolk',tint:['#8a1a1a',0.3],fam:'Crowfolk',pal:['#3a0a0a','#d83a3a'],m:{spd:1.45,atk:1.3,hp:1.1},acts:[['reap',3],['peck_eyes',1],['guard_allies',1]],el:{volt:1.5,ice:1.2,dark:0.5},drop:['ultra_tonic',0.3]});
+UM('duskmoth',{name:'Corona Moth',lv:78,art:'bug',img:'eclipsemoth',tint:['#d84a1a',0.3],fam:'Eclipse moths',pal:['#3a1a0a','#ff8a3a'],m:{hp:1.05,mag:1.35,spd:1.45,res:1.0},acts:[['eclipse_dust',2],['umbra_storm',1],['umbra_bolt',2]],el:{ice:1.8,fire:0.5,dark:0.5},drop:['eye_drops',0.5],desc:'Burns at the edges like the ring of the black sun. Fire feeds it; ice does not.'});
+UM('wraithstag',{name:'Wraith Stag',lv:79,art:'beast',img:'bonestag',tint:['#2a8a6a',0.32],fam:'Bone beasts',pal:['#c8f0e0','#2a8a6a'],m:{hp:1.6,atk:1.35,def:1.3},acts:[['antler_rush',3],['heavy',1],['soul_rend',1]],el:{holy:1.6,fire:1.2,dark:0.3},imm:['poison','sleep'],drop:['ultra_tonic',0.35]});
+UM('hollowabbot',{name:'Hollow Abbot',lv:80,art:'witch',img:'hollowmonk',tint:['#8a6a1a',0.32],fam:'The Hollow',pal:['#6a4a1a','#f0e0a0'],m:{hp:1.25,mag:1.45,res:1.25},acts:[['umbra_storm',2],['heal_ally',2],['silence',1],['umbra_bolt',1]],el:{holy:1.5,fire:1.3,dark:0},drop:['elixir',0.1],desc:'Leads the Hollow in prayer to a dead sun. Mends its flock — strike it first.'});
+UM('gravecolossus',{name:'Grave Colossus',lv:82,art:'golem',img:'tombgolem',tint:['#2a2a6a',0.35],fam:'Grave golems',pal:['#3a3a5a','#8a8ad8'],m:{hp:2.0,def:2.1,res:0.9,atk:1.3,spd:0.7},acts:[['attack',2],['heavy',2],['quake',2]],el:{volt:1.6,holy:1.3,fire:0.6},imm:['poison','sleep'],drop:['ultra_tonic',0.4]});
+UM('bellwarden',{name:'The Bell Warden',lv:80,art:'knight',fam:'Boss',pal:['#a8783a','#8a5ad8'],boss:1,size:1.6,hpAbs:16000,m:{atk:1.15,mag:1.05,def:1.4,res:1.2,spd:0.95,xp:5,gold:4},acts:[['attack',2],['heavy',2],['antler_rush',1],['guard_allies',1]],el:{volt:1.5,holy:1.2,dark:0.3},imm:['sleep','stun','poison','silence'],steal:'grand_ether',desc:'The cathedral\'s keeper. Every blow it lands rings out like a funeral bell. Lightning rattles its bronze.'});
+UM('morvaine',{name:'Morvaine, the Hollow King',lv:84,art:'witch',fam:'Boss',pal:['#2a1a3a','#e8c060'],boss:1,size:1.9,hpAbs:30000,m:{atk:1.1,mag:1.2,def:1.25,res:1.2,spd:1.1,xp:9,gold:6},acts:[['umbra_bolt',2],['umbra_storm',2],['soul_rend',1],['attack',1],['silence',1]],el:{holy:1.6,fire:1.2,dark:0},imm:['sleep','stun','poison','silence'],steal:'elixir',desc:'The king who swallowed his own sun to live forever, and now reaches for yours. Holy light and fire hurt him.'});
+// Skyreach families: storm griffons, sky rays, sylphs, storm spirits, sky-empire constructs, cloud drakes, the Starfallen — the Thunderhead and the Storm Sovereign
+SK('stormgriffon',{name:'Storm Griffon',lv:85,art:'beast',fam:'Storm griffons',pal:['#8aa0c8','#e8c060'],m:{spd:1.55,atk:1.2},acts:[['attack',3],['dive',2]],el:{ice:1.4,volt:0.3},drop:['ultra_tonic',0.3],desc:'Rides the lightning down on you. Ice clips its wings.'});
+SK('skyray',{name:'Sky Ray',lv:86,art:'serpent',fam:'Sky rays',pal:['#2a4a8a','#e8f0ff'],m:{hp:1.3,mag:1.15},acts:[['attack',2],['static_wave',2]],el:{ice:1.5,volt:0,dark:1.2},drop:['grand_ether',0.15],desc:'Glides on the wind and drags lightning behind it.'});
+SK('sylph',{name:'Wind Sylph',lv:87,art:'fairy',fam:'Sylphs',pal:['#8ad8a8','#f0fff0'],m:{hp:0.85,mag:1.35,res:1.25,spd:1.5},acts:[['gust',3],['sleep',1],['heal_ally',1]],el:{dark:1.6,fire:1.3,volt:0.6},drop:['grand_ether',0.2],steal:'echo_herb',desc:'Laughs while it blows you off a cliff. Shadow magic scatters it.'});
+SK('stormkin',{name:'Storm Spirit',lv:88,art:'wisp',fam:'Storm spirits',pal:['#3a3a4a','#f8f080'],m:{hp:0.85,res:1.6,def:0.5,mag:1.35,spd:1.4},acts:[['thunderclap',3],['chain_bolt',1]],el:{ice:1.7,volt:0,fire:0.7},imm:['poison'],drop:['grand_ether',0.25],desc:'A thundercloud that hates you personally. Spells slide off — ice or steel.'});
+SK('aethersentinel',{name:'Aether Sentinel',lv:91,art:'golem',fam:'Sky-empire constructs',pal:['#d8b860','#5ae8f0'],m:{hp:1.7,def:2.1,res:1.2,atk:1.25,spd:0.75},acts:[['attack',2],['crystal_lance',2],['guard_allies',1]],el:{volt:1.6,dark:1.4,holy:0.5},imm:['poison','sleep'],drop:['ultra_tonic',0.35],desc:'Still guarding an empire that fell from the sky a thousand years ago. Lightning shorts its crystal heart.'});
+SK('cirrusdrake',{name:'Cirrus Drake',lv:93,art:'serpent',fam:'Cloud drakes',pal:['#e8f0ff','#8ab8e8'],m:{hp:1.6,atk:1.3,mag:1.2},acts:[['attack',2],['cloud_breath',2],['heavy',1]],el:{ice:1.6,volt:0.5},drop:['ultra_tonic',0.4],desc:'A dragon made half of cloud. Ice makes it heavy.'});
+SK('starknight',{name:'Starfallen Knight',lv:95,art:'knight',fam:'The Starfallen',pal:['#1a2a5a','#e8e8ff'],m:{hp:1.5,atk:1.35,def:1.7},acts:[['attack',2],['starfall_slash',2],['heavy',1]],el:{dark:1.6,holy:0.3},imm:['sleep'],drop:['ultra_tonic',0.4],desc:'A knight who fell from a star. Shadow puts out its light.'});
+SK('tempestgriffon',{name:'Tempest Griffon',lv:94,art:'beast',img:'stormgriffon',tint:['#2a2a6a',0.32],fam:'Storm griffons',pal:['#3a3a6a','#f8f080'],m:{spd:1.6,atk:1.25},acts:[['dive',3],['attack',1],['howl',1]],el:{ice:1.4,volt:0.3},drop:['ultra_tonic',0.35]});
+SK('voidray',{name:'Void Ray',lv:96,art:'serpent',img:'skyray',tint:['#3a1a5a',0.35],fam:'Sky rays',pal:['#2a1a4a','#c8a8ff'],m:{hp:1.35,mag:1.2},acts:[['static_wave',2],['umbra_bolt',2],['attack',1]],el:{holy:1.5,ice:1.3,volt:0,dark:0.5},drop:['grand_ether',0.2]});
+SK('galesylph',{name:'Tempest Sylph',lv:96,art:'fairy',img:'sylph',tint:['#1a6a8a',0.32],fam:'Sylphs',pal:['#3a8aa8','#e0f8ff'],m:{hp:0.9,mag:1.4,res:1.25,spd:1.55},acts:[['gust',2],['chain_bolt',1],['heal_ally',1],['sleep',1]],el:{dark:1.6,fire:1.3,volt:0.6},drop:['grand_ether',0.25]});
+SK('thunderkin',{name:'Thunder Spirit',lv:97,art:'wisp',img:'stormkin',tint:['#8a6a1a',0.32],fam:'Storm spirits',pal:['#5a4a1a','#fff0a0'],m:{hp:0.9,res:1.65,def:0.5,mag:1.4,spd:1.45},acts:[['chain_bolt',2],['thunderclap',2]],el:{ice:1.7,volt:0,fire:0.7},imm:['poison'],drop:['grand_ether',0.3]});
+SK('aetherwarden',{name:'Aether Warden',lv:98,art:'golem',img:'aethersentinel',tint:['#2a3a8a',0.32],fam:'Sky-empire constructs',pal:['#3a4a8a','#8af0ff'],m:{hp:1.8,def:2.1,res:1.2,atk:1.3,spd:0.75},acts:[['crystal_lance',3],['guard_allies',1],['quake',1]],el:{volt:1.6,dark:1.4,holy:0.5},imm:['poison','sleep'],drop:['ultra_tonic',0.4]});
+SK('stormdrake',{name:'Storm Drake',lv:99,art:'serpent',img:'cirrusdrake',tint:['#3a3a6a',0.35],fam:'Cloud drakes',pal:['#4a4a7a','#f8f080'],m:{hp:1.7,atk:1.3,mag:1.25},acts:[['cloud_breath',2],['chain_bolt',1],['heavy',1],['attack',1]],el:{ice:1.6,volt:0},drop:['elixir',0.1]});
+SK('starlord',{name:'Starfallen Captain',lv:99,art:'knight',img:'starknight',tint:['#8a2a6a',0.3],fam:'The Starfallen',pal:['#4a1a3a','#ffc8f0'],m:{hp:1.6,atk:1.4,def:1.7},acts:[['starfall_slash',3],['guard_allies',1],['heavy',1]],el:{dark:1.6,holy:0.3},imm:['sleep'],drop:['elixir',0.12]});
+SK('thunderhead',{name:'The Thunderhead Colossus',lv:97,art:'golem',fam:'Boss',pal:['#2a2a3a','#e8c060'],boss:1,size:1.7,hpAbs:24000,m:{atk:1.2,mag:1.15,def:1.4,res:1.3,spd:0.9,xp:5,gold:4},acts:[['attack',2],['heavy',2],['chain_bolt',2],['quake',1]],el:{ice:1.5,volt:0,dark:1.2},imm:['sleep','stun','poison','silence'],steal:'grand_ether',desc:'A storm the sky-empire chained inside brass armor to guard its spire. Ice slows the churning.'});
+SK('aethon',{name:'Aethon, the Storm Sovereign',lv:100,art:'chimera',fam:'Boss',pal:['#f0f0ff','#e8c060'],boss:1,size:2.0,hpAbs:44000,m:{atk:1.08,mag:1.1,def:1.3,res:1.2,spd:1.15,xp:9,gold:6},acts:[['thunderclap',2],['chain_bolt',2],['dive',2],['cloud_breath',1],['attack',1]],el:{ice:1.4,dark:1.3,volt:0},imm:['sleep','stun','poison','silence'],steal:'elixir',desc:'The god of every storm in every world, gathering them all into one. Ice and shadow wound it; lightning only feeds it.'});
+Object.assign(EACT,{
+ shadow_bite:{name:'Shadow Bite',t:'one',e:'phys',p:1.3,st:['blind',0.25,2]},
+ grave_chill:{name:'Grave Chill',t:'one',e:'mag',p:1.1,el:'dark',st:['slow',0.35,2]},
+ lantern_lure:{name:'Lantern Lure',t:'one',e:'status',st:['sleep',0.55,2]},
+ reap:{name:'Reap',t:'one',e:'phys',p:1.5},
+ peck_eyes:{name:'Peck Eyes',t:'one',e:'phys',p:0.9,st:['blind',0.5,3]},
+ antler_rush:{name:'Antler Rush',t:'one',e:'phys',p:1.45,st:['stun',0.25,1]},
+ umbra_bolt:{name:'Umbra Bolt',t:'one',e:'mag',p:1.2,el:'dark'},
+ umbra_storm:{name:'Umbra Storm',t:'all',e:'mag',p:0.7,el:'dark'},
+ eclipse_dust:{name:'Eclipse Dust',t:'all',e:'mag',p:0.55,st:['blind',0.35,2]},
+ soul_rend:{name:'Soul Rend',t:'all',e:'mag',p:0.65,el:'dark',st:['silence',0.2,2]},
+ dive:{name:'Lightning Dive',t:'one',e:'phys',p:1.5},
+ static_wave:{name:'Static Wave',t:'all',e:'mag',p:0.65,el:'volt',st:['stun',0.15,1]},
+ gust:{name:'Cutting Gust',t:'one',e:'mag',p:1.15},
+ thunderclap:{name:'Thunderclap',t:'one',e:'mag',p:1.25,el:'volt',st:['stun',0.2,1]},
+ chain_bolt:{name:'Chain Bolt',t:'all',e:'mag',p:0.7,el:'volt'},
+ crystal_lance:{name:'Crystal Lance',t:'one',e:'phys',p:1.5},
+ cloud_breath:{name:'Cloud Breath',t:'all',e:'mag',p:0.75,el:'ice',st:['slow',0.3,2]},
+ starfall_slash:{name:'Starfall Slash',t:'one',e:'phys',p:1.6},
+ // boss big moves (telegraphed one turn ahead)
+ great_toll:{name:'The Great Toll',t:'all',e:'phys',p:1.15,st:['stun',0.3,1],big:1},
+ funeral_peal:{name:'Funeral Peal',t:'all',e:'mag',p:1.2,el:'dark',st:['silence',0.35,2],big:1},
+ eclipse:{name:'Eclipse',t:'all',e:'mag',p:1.2,el:'dark',st:['blind',0.4,2],big:1},
+ requiem:{name:'Requiem of the Hollow',t:'all',e:'mag',p:1.35,el:'dark',st:['silence',0.4,2],big:1},
+ black_sun:{name:'Black Sun',t:'all',e:'mag',p:1.5,el:'dark',st:['sleep',0.25,2],big:1},
+ thunder_crash:{name:'Thunder Crash',t:'all',e:'phys',p:1.2,st:['stun',0.3,1],big:1},
+ tempest:{name:'Tempest',t:'all',e:'mag',p:1.2,el:'volt',st:['stun',0.25,1],big:1},
+ skyfall:{name:'Skyfall',t:'all',e:'phys',p:1.25,st:['slow',0.4,2],big:1},
+ sovereign_storm:{name:'Sovereign Storm',t:'all',e:'mag',p:1.5,el:'volt',big:1},
+});
+Object.assign(BOSSV3,{
+ bellwarden:{big:'great_toll',phases:[{at:0.5,msg:'The Bell Warden\'s helm cracks — the bell inside starts to <b>ring on its own</b>. Its next big move is a <b>Funeral Peal</b>.',big:'funeral_peal',buf:{atk:1.15},summon:'lanternwraith'}]},
+ morvaine:{big:'eclipse',phases:[{at:0.6,msg:'Morvaine raises his scepter and the dead answer. <b>Lantern Wraiths</b> rise, and he begins a <b>Requiem of the Hollow</b>.',summon:'soulwraith',big:'requiem',buf:{res:1.2}},
+   {at:0.3,msg:'The black sun behind Morvaine flares — he drinks from it. <b>Wounds closing, magic up</b>, and the <b>Black Sun</b> is coming. The light cracks through: <b>holy light hurts him even more</b>.',heal:0.04,buf:{mag:1.15},big:'black_sun',el:{holy:1.9}}]},
+ thunderhead:{big:'thunder_crash',phases:[{at:0.5,msg:'The brass bands burst. The storm inside the Thunderhead roars free — <b>faster</b>, and it gathers a <b>Tempest</b>.',buf:{spd:1.2},big:'tempest',summon:'stormkin'}]},
+ aethon:{big:'tempest',phases:[{at:0.65,msg:'Aethon spreads all six wings and the sky goes dark. <b>Speed up</b> — storm spirits answer its call, and it readies <b>Skyfall</b>.',buf:{spd:1.2},big:'skyfall',summon:'thunderkin'},
+   {at:0.3,msg:'Aethon pulls every storm into itself. <b>Attack and magic up</b>, wounds sealing in lightning, and the <b>Sovereign Storm</b> is coming. Its feathers ice over: <b>ice hurts it even more</b>.',buf:{atk:1.15,mag:1.15},heal:0.04,big:'sovereign_storm',el:{ice:1.8}}]},
+});
+ZONE_ENC.gloam=[['gloamhound','gloamhound'],['lanternwraith'],['crowfolk'],['gloamhound','lanternwraith'],['crowfolk','gloamhound'],['gloamhound','gloamhound','lanternwraith']];
+ZONE_ENC.bonewood=[['bonestag'],['hollowmonk','crowfolk'],['eclipsemoth','eclipsemoth'],['duskhound','gloamhound'],['bonestag','hollowmonk'],['eclipsemoth','duskhound'],['crowfolk','crowfolk','lanternwraith']];
+ZONE_ENC.hollowcrown=[['tombgolem'],['soulwraith','hollowmonk'],['crowlord','crowfolk'],['wraithstag'],['hollowabbot','tombgolem'],['duskmoth','soulwraith'],['crowlord','duskhound']];
+ZONE_ENC.cloudshore=[['stormgriffon'],['skyray'],['sylph','sylph'],['stormgriffon','sylph'],['skyray','stormgriffon'],['sylph','skyray']];
+ZONE_ENC.stormfields=[['stormkin','stormkin'],['aethersentinel'],['cirrusdrake'],['sylph','stormkin'],['aethersentinel','skyray'],['stormgriffon','stormkin'],['cirrusdrake','sylph']];
+ZONE_ENC.starcrown=[['starknight'],['tempestgriffon','stormgriffon'],['voidray','galesylph'],['thunderkin','stormkin'],['starknight','aethersentinel'],['cirrusdrake','tempestgriffon'],['voidray','thunderkin']];
+
+// ---------- dungeons ----------
+const ENC7={ cat1:[['tombgolem'],['soulwraith','hollowabbot'],['wraithstag'],['crowlord','crowlord'],['duskmoth','soulwraith']],
+  cat2:[['gravecolossus'],['hollowabbot','wraithstag'],['soulwraith','soulwraith','duskmoth'],['gravecolossus','hollowabbot']],
+  tem1:[['aetherwarden'],['thunderkin','voidray'],['starknight','galesylph'],['tempestgriffon','tempestgriffon'],['starknight']],
+  tem2:[['aetherwarden','starlord'],['stormdrake'],['galesylph','thunderkin','voidray'],['starlord','stormdrake']] };
+DUNGEONS.cathedral={cont:'umbral',name:'The Hollow Cathedral',x:96,y:16,lv:'76–84',blurb:'A cathedral built to pray to the sun, now hollow as a skull. Its great bell has not rung in a thousand years — until you knock.',theme:{wall:'#4a4258',wall2:'#241e30',floor:'#2a2434',ceil:'#0a0812',mortar:'#8a7aa8',accent:'#b07aff'},bg:'cathedral',music:'dungeon',
+  floors:[{name:'The Nave of Ash',w:21,h:21,seed:7101,enc:ENC7.cat1,chests:['ultra_tonic',{g:7000},'grand_ether','lantern_ward','revival_ash','elixir'],key:'cathedral_key0',fixed:[['tombgolem','hollowabbot']],traps:6,goal:'stairs',rooms:3},
+          {name:'The Belfry',w:23,h:23,seed:7113,enc:ENC7.cat1.concat(ENC7.cat2.slice(0,2)),chests:['ultra_tonic',{g:9000},'bell_plate','grand_ether','elixir'],key:'cathedral_key1',fixed:[['bellwarden']],traps:6,spring:1,goal:'stairs',rooms:4},
+          {name:'Throne of the Dead Sun',w:23,h:23,seed:7127,enc:ENC7.cat2,chests:['elixir',{g:12000},'ultra_tonic','revival_ash'],fixed:[['gravecolossus','hollowabbot']],traps:7,spring:1,goal:'boss',boss:'morvaine',rooms:4}]};
+DUNGEONS.tempest={cont:'sky',name:'The Tempest Spire',x:78,y:14,lv:'95–100',blurb:'A white tower that pierces the storm. Lightning climbs it like ivy, and at the top something vast is breathing.',theme:{wall:'#d8dce8',wall2:'#8a90a8',floor:'#a8b0c8',ceil:'#2a3048',mortar:'#c8a850',accent:'#5ae8f0'},bg:'tempest',music:'dungeon',
+  floors:[{name:'The Windward Stair',w:23,h:23,seed:7201,enc:ENC7.tem1,chests:['ultra_tonic',{g:14000},'grand_ether','star_ward','revival_ash','elixir'],key:'tempest_key0',fixed:[['aetherwarden','aetherwarden']],traps:6,goal:'stairs',rooms:4},
+          {name:'The Hall of Chained Storms',w:23,h:23,seed:7213,enc:ENC7.tem1.concat(ENC7.tem2.slice(0,2)),chests:['elixir',{g:18000},'sovereign_plate','grand_ether','ultra_tonic'],key:'tempest_key1',fixed:[['thunderhead']],traps:7,spring:1,goal:'stairs',rooms:4},
+          {name:'The Eye of the Storm',w:25,h:25,seed:7227,enc:ENC7.tem2,chests:['elixir',{g:24000},'elixir','revival_ash'],fixed:[['starlord','stormdrake']],traps:7,spring:1,goal:'boss',boss:'aethon',rooms:4}]};
+Object.assign(DTHEME,{cathedral:{tx:'tx_cathedral',fl:'fl_cathedral',fog:[12,8,20],torch:[200,140,255],ceilK:0.5,prop:'citadel'},tempest:{tx:'tx_tempest',fl:'fl_tempest',fog:[30,40,70],torch:[140,240,255],ceilK:0.6,prop:'spire'}});
+OW_DUNSPR.cathedral='cathedral'; OW_DUNSPR.tempest='tempest';
+
+// ---------- moving between continents ----------
+{ const cp0=contPort; contPort=function(c){ return c==='umbral'?TOWNS.lanternfall:c==='sky'?TOWNS.galeport:cp0(c); }; }
+{ const b0=bossCount; bossCount=function(s){ return b0(s)+['cathedral','tempest'].filter(d=>s.flags&&s.flags[d+'_done']).length; }; }
+function v7Unlocked(what){ const F=G.flags; if(what==='umbral') return !!F.bloomtemple_done; if(what==='sky') return !!F.cathedral_done; return false; }
+CIRCLES.circle_umbral={cont:'umbral',name:'Lanternfall Waystones',label:'The Umbral Marches — Lanternfall'};
+openCircle=async function(fromId){ const here=CIRCLES[fromId];
+  if(!v4Unlocked('circle')){ await say(sceneImg('in_circle')+'<h3>🌀 '+here.name+'</h3><p>A ring of old runestones. The runes are cold and dark.'+(here.cont==='frost'?' A skald in Hvitmark says they went dark when <b>Skaldrun</b> woke in the Rimeheart Caverns.':' Scholars say they once led to a green world far away.')+'</p><p class="dim">The waystones wake after the Winter Wyrm of the Frost Isles is slain.</p>'); return; }
+  const um=v7Unlocked('umbral');
+  const opts=Object.keys(CIRCLES).filter(k=>k!==fromId&&(CIRCLES[k].cont!=='umbral'||um)).map(k=>({label:'🌀 '+CIRCLES[k].label,value:k}));
+  const extra=um?(fromId==='circle_umbral'?'<p class="dim">The black stone burns cold behind you. Every other stone answers.</p>':'<p>A fourth stone, black as a starless night, hums among the others. It leads to <b>the Umbral Marches</b> (monsters Lv 62–84).</p>'):(G.flags.rimeheart_done?'<p class="dim">One stone stays black and silent. Something in the Verdant Reach is holding it shut.</p>':'');
+  const v=await ask(sceneImg('in_circle')+'<h3>🌀 '+here.name+'</h3><p>The runes blaze cyan. Step into the circle and choose where it carries you.</p>'+extra,opts.concat([{label:'Stay',value:null}]));
+  if(!v) return; leaveTownSilently(); const f=circleFeat(v); switchCont(CIRCLES[v].cont); G.mode='world'; G.dpos=null; travelFlash('🌀 The waystones carry you to '+CIRCLES[v].name+'.');
+  const spot=[[0,1],[1,0],[-1,0],[0,-1],[1,1],[-1,1]].map(([dx,dy])=>({x:f.x+dx,y:f.y+dy})).find(p=>wPassable(p.x,p.y)&&!wFeat(p.x,p.y))||{x:f.x,y:f.y+1};
+  G.pos=spot; wReveal(spot.x,spot.y,7); G.wseen=wsPack(wsArr()); G.flags['circle_'+CIRCLES[v].cont]=1; playMusic('world'); refreshHUD(); questUpdate(); redraw(); autosave(); };
+// 🎈 the airship Dawnwing: Lanternfall ⇄ Galeport (and home to Vessa)
+async function openSkyport(){ const here=G.town;
+  if(here==='lanternfall'&&!v7Unlocked('sky')){ await say(sceneImg('in_airship')+'<h3>🎈 Lanternfall Skyport</h3><p>An empty mooring mast at the top of the harbor stair. An old lamplighter shrugs. <i>"Nothing flies under the black sun, friend. Not birds, not ships, not hope."</i></p><p class="dim">Opens after the Hollow King of the Hollow Cathedral is defeated.</p>'); return; }
+  const opts=here==='galeport'?[{label:'🎈 Fly to the Umbral Marches — Lanternfall',value:'lanternfall',cls:'primary'},{label:'🎈 Fly home to Solmara — Vessa',value:'vessa'}]:[{label:'🎈 Fly to the Skyreach — Galeport',value:'galeport',cls:'primary'}];
+  const v=await ask(sceneImg('in_airship')+'<h3>🎈 '+TOWNS[here].name+' Skyport</h3><p>'+(here==='galeport'?'The <b>Dawnwing</b> creaks at the dock, balloon full of lantern-heat. Captain Ysa will take you anywhere the wind goes.':'Captain Ysa\'s <b>Dawnwing</b> — her old ship, now hanging from a patched balloon full of lantern-heat — strains at the mast. <i>"Up there,"</i> she grins, <i>"is a whole new sky."</i>')+'</p>'+(here!=='galeport'?'<p class="dim">Monsters in the Skyreach are Lv 84–100. You can fly back from Galeport at any time.</p>':''),opts.concat([{label:'Stay',value:0}]));
+  if(!v) return; leaveTownSilently(); travelFlash(); sfx('fanfare'); G.flags.flown=1; log(v==='galeport'?'🎈 The Dawnwing climbs through the clouds to the Skyreach.':v==='vessa'?'🎈 The Dawnwing sails down through the clouds to Vessa.':'🎈 The Dawnwing drifts down to Lanternfall.'); enterTown(v); autosave(); }
+{ const r0=renderTown; renderTown=function(){ r0(); const id=G.town; const grid=$('town').querySelector('.tgrid'); if(!grid) return; const add=(key,html)=>{ const b=document.createElement('button'); b.className='btn big tb'; b.dataset.v7=key; b.innerHTML=html; grid.insertBefore(b,grid.firstChild.nextSibling); return b; };
+   if(id==='mossgate'&&v7Unlocked('umbral')){ const b=grid.querySelector('[data-v4=circle] small'); if(b) b.textContent='Solmara, the Frost Isles or the Umbral Marches'; }
+   if(id==='lanternfall'){ const s=add('skyport','🎈 Skyport<small>'+(v7Unlocked('sky')?'Airship to the Skyreach':'No ships fly here yet')+'</small>'); s.onclick=()=>{ sfx('select'); openSkyport(); }; const b=add('circle','🌀 Waystones<small>Back to the other lands</small>'); b.onclick=()=>{ sfx('select'); openCircle('circle_umbral'); }; }
+   if(id==='galeport'){ const s=add('skyport','🎈 Skyport<small>Airship to Lanternfall or Vessa</small>'); s.onclick=()=>{ sfx('select'); openSkyport(); }; } }; }
+
+// ---------- people of the new lands ----------
+Object.assign(NPCS,{ wick:{name:'Wick the Lamplighter',look:{skin:'#d8c0a8',hair:'#8a8a8a',eye:'#d8a040',coat:'#3a2a1a',beard:1}},
+ sorrel:{name:'Abbess Sorrel',look:{skin:'#e8d0c0',hair:'#f0f0f0',eye:'#5a4a8a',coat:'#2a2238',circlet:1,long:1}},
+ corra:{name:'Navigator Corra',look:{skin:'#c89870',hair:'#3a6ad8',eye:'#2a5a8a',coat:'#e8e0c8',long:1}},
+ aeri:{name:'Windmother Aeri',look:{skin:'#a87858',hair:'#e8f0ff',eye:'#3ad8c8',coat:'#3a6aa8',circlet:1,long:1}} });
+{ const p0=townPeople; townPeople=function(id){ const L=p0(id); const F=G.flags;
+  if(id==='mossgate'&&F.bloomtemple_done) L.unshift({who:'itzel',label:'Keeper Itzel (the black stone)',hot:!F.v7_itzel,fn:async()=>{ F.v7_itzel=1; await talk('itzel',['"You heard what Xal\'tura said at the end? <i>He will eat your sun.</i> I have been reading the oldest stones."','"There was a fourth world. Its king, <b>Morvaine</b>, swallowed his own sun to live forever. They call it the <b>Umbral Marches</b> now. The black waystone in our circle leads there — and since the Bloom died, it hums."','"The eclipses seen over Solmara this year… I think he is reaching for our sun next. Tap 🌀 <b>Waystones</b> when you are ready. Bring light."']); questUpdate(); refreshTownIfOpen(); }});
+  if(id==='lanternfall'){ L.push({who:'wick',label:'Wick the Lamplighter',hot:!F.v7_wick,fn:async()=>{ F.v7_wick=1; await talk('wick',['"Travelers! From the waystones? Then keep near a lantern. Out there in the dark, the <b>Hollow</b> take whoever has no light."','"A thousand years ago King <b>Morvaine</b> swallowed the sun to live forever. He sits in the <b>Hollow Cathedral</b> on the Crown, past the <b>Bellgate</b>."','"Only <b>Abbess Sorrel</b> at <b>Vigil</b>, west through the Bonewood, can wake the Bellgate. Follow the lantern-posts."']); questUpdate(); }});
+    L.push({who:'merchant',label:'Harbor gossip',fn:()=>talk('merchant','"Hollow Monks heal each other. Silence them or kill them first — there is no third way."')});
+    if(F.cathedral_done) L.push({who:'ysa',label:'Captain Ysa (skyport)',hot:!F.v7_ysa,fn:async()=>{ F.v7_ysa=1; await talk('ysa',['"Ha! Told you I\'d find you. With the sun back, you can see them — islands, floating up there in the clouds!"','"The lamplighters filled a balloon with lantern-heat and we hung the Northern Gull under it. Meet the <b>Dawnwing</b>. Use the 🎈 <b>Skyport</b> button when you\'re ready."']); questUpdate(); refreshTownIfOpen(); }}); }
+  if(id==='vigil'){ L.push({who:'sorrel',label:'Abbess Sorrel',hot:!F.bellgate,fn:async()=>{ if(F.bellgate){ await talk('sorrel',F.cathedral_done?'"The sun is back. We ring the bells for joy now. I had forgotten they could sound like that."':'"The Bellgate will open for you. End him — and let the dead rest."'); return; }
+      await talk('sorrel',['"Visitors who still have their faces. How rare. Come in out of the dark."','"For a thousand years my sisters have rung the hours so the dead remember they are dead. Morvaine wants them to forget — and to march on your world under his black sun."','"Take the <b>Bell-Key</b>. The <b>Bellgate</b> north of Lanternfall will open. In the Belfry a warden still guards the great bell. Then the throne."']); F.bellgate=1; invAdd('vigil_bellkey'); sfx('fanfare'); toast('Got <b>Bell-Key of Vigil</b>: the Bellgate will open.'); questUpdate(); refreshTownIfOpen(); autosave(); }});
+    L.push({who:'merchant',label:'Abbey gossip',fn:()=>talk('merchant','"Tombstone Golems laugh at swords. Lightning cracks the stone, sister says."')}); }
+  if(id==='galeport'){ L.push({who:'corra',label:'Navigator Corra',hot:!F.v7_corra,fn:async()=>{ F.v7_corra=1; await talk('corra',['"Ground-walkers in the Skyreach! Welcome to Galeport — mind the edge, it\'s a long way down."','"The storms here are wrong. <b>Aethon, the Storm Sovereign</b>, is pulling the storms of every world into the <b>Tempest Spire</b> on the Starcrown. When it has them all, it will let them go at once."','"The only way up is the <b>Stormgate</b> causeway. The <b>Windmothers of Cirrel</b>, across the rope bridge west, keep the seal that calms it."']); questUpdate(); }});
+    L.push({who:'ysa',label:'Captain Ysa',fn:()=>talk('ysa','"The Dawnwing is at the 🎈 Skyport whenever you want to go down to Lanternfall — or all the way home to Vessa."')});
+    L.push({who:'merchant',label:'Dock gossip',fn:()=>talk('merchant','"Storm Spirits shrug off spells, and lightning just feeds them. Ice, or a good sword."')}); }
+  if(id==='cirrel'){ L.push({who:'aeri',label:'Windmother Aeri',hot:!F.stormgate,fn:async()=>{ if(F.stormgate){ await talk('aeri',F.tempest_done?'"Listen — just wind. Ordinary, beautiful wind. Thank you."':'"The Stormgate will lie down for you. Climb the Spire. Be quick, before the eye opens."'); return; }
+      await talk('aeri',['"The wind said strangers were coming. It also said you were stubborn. Good."','"Aethon was the kindest of the storm-gods once. Now it wants every storm for itself, and every world beneath it to be quiet. Forever."','"Take the <b>Storm-Seal</b>. Hold it up at the <b>Stormgate</b> north of here and the wind will let you pass."']); F.stormgate=1; invAdd('storm_seal'); sfx('fanfare'); toast('Got <b>Storm-Seal</b>: the Stormgate will open.'); questUpdate(); refreshTownIfOpen(); autosave(); }});
+    L.push({who:'merchant',label:'Village gossip',fn:()=>talk('merchant','"Aether Sentinels are old sky-empire work. Lightning gets into their crystals. Shadow too."')}); }
+  return L; }; }
+
+// ---------- boss scenes ----------
+{ const be0=bossEvent; bossEvent=async function(fl){ const did=fl.did; if(did!=='cathedral'&&did!=='tempest'){ const was=!!G.flags.bloomtemple_done; const r=await be0(fl); if(did==='bloomtemple'&&!was&&G.flags.bloomtemple_done){ await talk(null,['As the last petal falls, Xal\'tura whispers: <i>"…seeds… he will eat your sun… as he ate his own…"</i>','<span class="good">Far away in Mossgate, a fourth waystone — black as a starless night — begins to hum. Step into any waystone circle to reach <b>the Umbral Marches</b>.</span>']); questUpdate(); } return r; }
+  const boss=fl.spec.boss;
+  const intro=did==='cathedral'?['At the end of the nave, a throne of grey ash. Above it hangs a black sun with a ring of fire, like an eye that never blinks.','A gaunt king rises, crowned in black thorns. <b>Morvaine, the Hollow King</b>: "Another sun walks into my house. How thoughtful."','<span class="dim">He fights in three phases, calls the dead, and warns a turn before each big spell. ✨ Holy light and 🔥 fire hurt him; 🌑 dark does nothing. 🛡 Defend when he gathers power.</span>']
+    :['The top of the Spire is open to the sky — or the sky is open to it. A storm the size of a world turns around one calm eye.','Six white wings unfold. <b>Aethon, the Storm Sovereign</b>: "Little sparks. Every storm comes home to me. So will you."','<span class="dim">It fights in three phases, calls storm spirits, and warns a turn before each big move. ❄️ Ice and 🌑 shadow wound it; ⚡ lightning heals nothing but does nothing. 🛡 Defend when it gathers power.</span>'];
+  await talk(null,intro); const v=await startBattle([boss],{bg:DUNGEONS[did].bg,boss:1}); if(v!=='win'){ if(v==='run') stepBack(); return; }
+  G.flags[did+'_done']=1; autosaveSoon();
+  if(did==='cathedral'){ for(const it of ['hollow_crown','nightfall']) invAdd(it); await talk(null,['Morvaine falls to his knees. "I only… wanted… one more morning…" The black sun cracks down the middle.','Light. Real light, for the first time in a thousand years, pours through the broken windows. You take the <b>Hollow Crown</b> and his blade, <b>Nightfall</b>.','High above the Marches, where the black sun hid them, you see <b>islands floating in the clouds</b>. <span class="good">Captain Ysa is waiting at Lanternfall\'s 🎈 Skyport.</span>']); }
+  else { for(const it of ['sovereign_plume','aethons_talon','stormheart']) invAdd(it); await talk(null,['Aethon\'s wings fold. The storm around the Spire unwinds into a hundred thousand ordinary breezes and scatters to every world.','You take the <b>Sovereign Plume</b>, the <b>Talon</b> it struck with, and the staff <b>Stormheart</b>, where one small storm still turns.','<span class="good">Five worlds are safe. You stand at the top of the sky. Lv 100 is the limit — the arena, the Deepwell and the Tempest Spire still wait for a rematch.</span>']); }
+  redraw(); questUpdate(); refreshHUD(); }; }
+
+// ---------- goals ----------
+{ const g0=currentGoal; currentGoal=function(){ const F=G.flags; if(!F.bloomtemple_done) return g0();
+  const L=TOWNS.lanternfall, V=TOWNS.vigil, Gp=TOWNS.galeport, Ci=TOWNS.cirrel, CD=DUNGEONS.cathedral, TD=DUNGEONS.tempest;
+  const inUmb=F.visited_lanternfall||F.circle_umbral||F.bellgate||F.cathedral_done, inSky=F.visited_galeport||F.stormgate||F.tempest_done;
+  if(!inUmb) return {text:'<b>Act III.</b> The black waystone in Mossgate has woken. Tap 🌀 <b>Waystones</b> in Mossgate (or step into any waystone circle) and travel to <b>the Umbral Marches</b>.',hint:'Monsters there start around Lv 62. Holy light ✨ and fire 🔥 are your friends.',x:circleFeat('circle_umbral').x,y:circleFeat('circle_umbral').y,cont:'umbral'};
+  if(!F.bellgate) return {text:'Go west through the Bonewood to the abbey of <b>Vigil</b> and speak with <b>Abbess Sorrel</b>.',hint:'Lantern Wraiths shrug off spells but fear ✨ Holy. Eclipse Moths blind — carry Eye Drops or a Sun Locket.',town:'vigil',x:V.x,y:V.y,cont:'umbral'};
+  if(!F.cathedral_done) return {text:'Open the <b>Bellgate</b> north of Lanternfall, cross the Hollow Crown and defeat <b>Morvaine</b> in the <b>Hollow Cathedral</b>.',hint:'Suggested Lv 76+ for the cathedral, 82+ for the Hollow King. Tombstone Golems crack under ⚡ Volt.',x:CD.x,y:CD.y,cont:'umbral'};
+  if(!inSky) return {text:'<b>Act IV.</b> The sun is back, and there are islands in the sky. In <b>Lanternfall</b>, tap 🎈 <b>Skyport</b> and fly the Dawnwing to <b>the Skyreach</b>.',hint:'Monsters there start around Lv 84.',town:'lanternfall',x:L.x,y:L.y,cont:'umbral'};
+  if(!F.stormgate) return {text:'Cross the rope bridge west of Galeport to the wind-village of <b>Cirrel</b> and speak with <b>Windmother Aeri</b>.',hint:'Storm Spirits and Sky Rays ignore ⚡ Volt. Use ❄️ Ice.',town:'cirrel',x:Ci.x,y:Ci.y,cont:'sky'};
+  if(!F.tempest_done) return {text:'Pass the <b>Stormgate</b>, climb the Starcrown and stop <b>Aethon</b> at the top of the <b>Tempest Spire</b>.',hint:'Suggested Lv 94+ for the spire, 98+ for the Storm Sovereign. A Storm Ring halves its lightning.',x:TD.x,y:TD.y,cont:'sky'};
+  return {text:'Five worlds are saved. Lv 100 is the limit: test yourself in the arena, the Deepwell, or a rematch in the Tempest Spire.'}; };
+  function route(from,to){ if(from==='sky') return TOWNS.galeport; if(to==='sky'){ if(from==='umbral') return TOWNS.lanternfall; to='umbral'; }
+    if(to==='umbral') return from==='frost'?circleFeat('circle_frost'):from==='verdant'?TOWNS.mossgate:circleFeat('circle_main');
+    if(from==='umbral') return circleFeat('circle_umbral');
+    if(from==='main') return to==='frost'?TOWNS.vessa:circleFeat('circle_main'); if(from==='frost') return to==='main'?TOWNS.hvitmark:circleFeat('circle_frost'); return circleFeat('circle_verdant'); }
+  goalTarget=function(){ if(!G) return null; const g=currentGoal(); if(g.x==null) return null; const gc=g.cont||'main'; if(gc===CUR_CONT) return {world:true,x:g.x,y:g.y}; const t=route(CUR_CONT,gc); return t?{world:true,x:t.x,y:t.y}:null; }; }
+{ const s0=sideQuests; sideQuests=function(){ const L=s0(); const F=G.flags; if(F.bloomtemple_done){ L.push({text:'Umbral Marches: earn the Bell-Key at Vigil.',done:!!F.bellgate}); L.push({text:'Umbral Marches: defeat Morvaine, the Hollow King.',done:!!F.cathedral_done}); if(F.cathedral_done){ L.push({text:'Skyreach: earn the Storm-Seal in Cirrel.',done:!!F.stormgate}); L.push({text:'Skyreach: stop Aethon, the Storm Sovereign.',done:!!F.tempest_done}); } } return L; }; }
+Object.assign(HOME_NAME,{umbral:'The Umbral Marches',sky:'The Skyreach'});
+
+// ---------- XP: out-levelled foes in the new lands give less too ----------
+{ const x0=xpLvAdj; xpLvAdj=function(E){ if(!E||E.boss||!V7CONT[E.home]||!G) return x0(E); const P=G.party.map(id=>G.chars[id]).filter(Boolean); const avg=P.reduce((a,c)=>a+c.lv,0)/Math.max(1,P.length); const gap=avg-(E.lv||0)-2; return gap<=0?1:Math.max(0.4,1-0.07*gap); }; }
+
+// ---------- saves: v7 → v8 (new lands; nothing in an old save changes) ----------
+MIGRATIONS[7]=function(s){ if(!s.wseenC||typeof s.wseenC!=='object') s.wseenC={}; if(!s.flags) s.flags={}; s.v=8; return s; };
+function v70Note(){ return '<p><b>🌑 Two new lands (v0.7):</b> after the Bloom Queen falls, a black waystone wakes and leads to <b>the Umbral Marches</b> (Lv 62–84). Beat the Hollow King there and an airship takes you up to <b>the Skyreach</b> (Lv 84–100). New towns, gear, 28 monsters and 4 bosses.</p>'; }
+
+// v0.7.0: the full-screen world map uses each new land's own colours (violet void + ash + bone trees; cloud sea + pale isles)
+function v7MapImage(){ const UMB=G.cont==='umbral'; owPrep(); const M=6, W=WW*M, H=WH*M; const cv=mkCanvas(W,H), x=cv.getContext('2d'); const im=x.createImageData(W,H), d=new Uint32Array(im.data.buffer);
+  for(let py=0;py<H;py++) for(let px=0;px<W;px++){ const u=(px+0.5)/M, v=(py+0.5)/M; const n1=vnoise(u*0.9,v*0.9,11)-0.5, n2=vnoise(u*0.9,v*0.9,23)-0.5; const sd=owSD(u,v)+n1*0.42-0.06; let r,g,b;
+    if(sd>0){ const k=clamp(sd/4,0,1); if(UMB){ r=74+(14-74)*k; g=48+(6-48)*k; b=120+(34-120)*k; if(sd<0.12){ r=150; g=118; b=200; } } else { r=246+(150-246)*k; g=249+(182-249)*k; b=255+(232-255)*k; const cl=clamp((vnoise(u*0.3,v*0.3,77)-0.45)*2.6,0,0.85); r+=(255-r)*cl; g+=(255-g)*cl; b+=(255-b)*cl; if(sd<0.12){ r=255; g=255; b=255; } } }
+    else { let c=owCls(Math.floor(u+n1*0.8),Math.floor(v+n2*0.8)); if(!c) c=owCls(Math.floor(u),Math.floor(v))||13; if(-sd<0.24+n2*0.3&&OW_BEACH[c]) c=OW_BEACH[c]; const a=OWV.avg[c]; const m=1+(vnoise(u*0.45,v*0.45,41)-0.5)*0.22; r=a[0]*m; g=a[1]*m; b=a[2]*m; }
+    d[py*W+px]=((255<<24)|(Math.min(255,b)<<16)|(Math.min(255,g)<<8)|Math.min(255,r))>>>0; }
+  x.putImageData(im,0,0); x.imageSmoothingEnabled=true;
+  // roads
+  x.strokeStyle=UMB?'#8a7a68':'#d8c89a'; x.lineWidth=1.6; x.lineCap='round'; for(let y=0;y<WH;y++) for(let xx=0;xx<WW;xx++){ const t=wTile(xx,y); if(t!=='='&&t!=='b'&&t!=='G') continue; for(const [a,b2] of [[1,0],[0,1]]){ const t2=wTile(xx+a,y+b2); if('=bGTD'.includes(t2)){ x.strokeStyle=(t==='b'||t2==='b')?'#7a4a22':'#c8a46a'; x.beginPath(); x.moveTo(xx*M+3,y*M+3); x.lineTo((xx+a)*M+3,(y+b2)*M+3); x.stroke(); } } }
+  const L=[]; for(let y=0;y<WH;y++) for(let xx=0;xx<WW;xx++){ const t=wTile(xx,y), reg=owReg(xx,y), h=s=>_oh(xx,y,s);
+    if(t==='f'){ for(let i=0;i<2;i++){ const nm=FROST_REG[reg]?'pine'+(i+xx)%4:VERD_REG[reg]?((xx+y+i)%3?'palm'+i:'oak'+((xx+i)%4)):reg==='greywold'?'pine'+(i+xx)%4:reg==='desert'?'palm'+i:reg==='glass'?'cry'+i:reg==='cinder'||(reg==='fen'&&i)?'dead'+i:'oak'+((xx+y+i)%4); L.push([nm,xx*M+1.5+i*3+h(1)*1.5,y*M+3+i*3,nm[0]==='c'?5:7]); } }
+    else if(t==='^'){ if(!(y%2===0&&(xx+(y>>1))%2===0)) continue; const nm=reg==='cinder'?(h(4)<0.4?'volc'+(xx%2):'mtn'+(xx%4)):reg==='glass'&&h(4)<0.5?'crys'+(xx%2):'mtn'+(xx%4); L.push([nm,xx*M+3,y*M+10,16]); }
+    else if(t==='c') L.push([reg==='glass'?'cry0':'cactus',xx*M+3,y*M+5,5]); }
+  L.sort((a,b)=>a[2]-b[2]); for(const [nm,cx,base,w] of L){ const rg=owReg(Math.floor(cx/M),Math.floor(base/M)); const im=UMB?owTint(UMB&&nm.startsWith('oak')?'dead'+(cx%2|0):nm,nm.startsWith('mtn')?'#2a2034':'#efe8dc',nm.startsWith('mtn')?0.55:0.65):!UMB?owTint(nm,nm.startsWith('mtn')?'#c8d4ec':'#e6f2ff',nm.startsWith('mtn')?0.5:0.35):nm.startsWith('mtn')&&rg==='cinder'?owTint(nm,'#3a1a10',0.45):FROST_REG[rg]?owTint(nm,'#eef4ff',nm.startsWith('mtn')?0.4:0.5):VERD_REG[rg]&&nm.startsWith('mtn')?owTint(nm,'#2a5a2a',0.35):owImg(nm); if(!im) continue; const h=w*im.height/im.width*(w>=16?0.8:1); x.drawImage(im,cx-w/2,base-h,w,h); }
+  return cv; }
+{ const om0=owMapImage; owMapImage=function(){ if(!G||(G.cont!=='umbral'&&G.cont!=='sky')) return om0.apply(this,arguments); if(OWV.mapImg&&OWV.mapFull&&OWV.mapImg._v7===G.cont) return OWV.mapImg; const cv=v7MapImage(); cv._v7=G.cont; OWV.mapImg=cv; OWV.mapFull=ASSETS_DONE; return cv; }; }
 </script>
 </body></html>
